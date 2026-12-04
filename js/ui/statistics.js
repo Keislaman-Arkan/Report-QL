@@ -664,6 +664,7 @@ function exportStatsPDF() {
   const latestReports = getLatestStudentStatus(reports);
   const students = getStudents();
   const map = getGradeKelasMap();
+  const tol = getKetuntasanTolerance();
   const countMumtaz = latestReports.filter(r => normalizeReportStatus(r.status) === 'Mumtaz').length;
   const countJayyidJiddan = latestReports.filter(r => normalizeReportStatus(r.status) === 'Jayyid jiddan').length;
   const countJayyid = latestReports.filter(r => normalizeReportStatus(r.status) === 'Jayyid').length;
@@ -856,12 +857,15 @@ function printStats() {
   const latestReports = getLatestStudentStatus(reports);
   const students = getStudents();
   const map = getGradeKelasMap();
+  const tol = getKetuntasanTolerance();
   const countMumtaz = latestReports.filter(r => normalizeReportStatus(r.status) === 'Mumtaz').length;
   const countJayyidJiddan = latestReports.filter(r => normalizeReportStatus(r.status) === 'Jayyid jiddan').length;
   const countJayyid = latestReports.filter(r => normalizeReportStatus(r.status) === 'Jayyid').length;
   const countRasib = latestReports.filter(r => normalizeReportStatus(r.status) === 'Rasib').length;
   const total = latestReports.length || 1;
   const reportCount = reports.length;
+  const totalLulus = countMumtaz + countJayyidJiddan + countJayyid;
+  const avg = latestReports.length > 0 ? Math.round(totalLulus / latestReports.length * 100) : 0;
 
   const gradeStatsList = [];
   let grandTotalSiswa = 0;
@@ -1059,7 +1063,7 @@ function printStats() {
             <div class="stat-label">Total Laporan Masuk</div>
           </div>
           <div class="stat-card">
-            <div class="stat-value">${Math.round(lancar / total * 100)}%</div>
+            <div class="stat-value">${avg}%</div>
             <div class="stat-label">Tingkat Kelancaran</div>
           </div>
         </div>
