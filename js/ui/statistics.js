@@ -375,7 +375,10 @@ function renderStatistics(el) {
         </h2>
         <p class="text-slate-500 text-sm mt-1">Pantau perkembangan kelancaran dan ketuntasan target belajar Al-Qur'an siswa</p>
       </div>
-      <div class="flex gap-2 w-full md:w-auto">
+      <div class="flex flex-wrap gap-2 w-full md:w-auto">
+        <button onclick="exportStatsExcel()" class="flex-1 md:flex-none bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Export Excel
+        </button>
         <button onclick="exportStatsPDF()" class="flex-1 md:flex-none bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition">
           <i data-lucide="file-text" class="w-4 h-4"></i> Unduh PDF
         </button>
@@ -1076,4 +1079,349 @@ function printStats() {
     printWindow.document.write(printContent);
     printWindow.document.close();
   }
+}
+
+function getStudentHalaqohMap() {
+  const map = {};
+  const halaqohList = typeof getHalaqohList === 'function' ? getHalaqohList() : [];
+  halaqohList.forEach(h => {
+    (h.student_ids || []).forEach(sid => {
+      if (!map[sid]) {
+        map[sid] = {
+          halaqohName: h.name || '-',
+          teacherName: h.teacher_name || '-'
+        };
+      }
+    });
+  });
+  return map;
+}
+
+function evaluateStudentTargetsForExport(student, stReports, globalTolerance) {
+  const grade = student.grade;
+  const sortDesc = (a, b) => new Date(b.tanggal || 0) - new Date(a.tanggal || 0) || new Date(b.created_at || 0) - new Date(a.created_at || 0);
+
+  const bacaanReports = stReports.filter(r => r.report_type === 'iqro' || r.report_type === 'quran').sort(sortDesc);
+  const hafalanReports = stReports.filter(r => r.report_type === 'hafalan').sort(sortDesc);
+
+  const tIqro = allData.find(x => x.type === 'setting' && x.subject === `iqro_target_${grade}`)?.data || { target_iqro_jilid: 1, target_iqro_halaman: 120 };
+  const tHafalan = allData.find(x => x.type === 'setting' && x.subject === `hafalan_target_${grade}`)?.data || { target_hafalan_juz: 30, target_surat_awal: '', target_ayat_akhir: 1 };
+
+  const tolBacaan = (tIqro && typeof tIqro.toleransi_halaman === 'number') ? tIqro.toleransi_halaman : globalTolerance.toleransiHalamanBacaan;
+  const tolHafalan = (tHafalan && typeof tHafalan.toleransi_surat === 'number') ? tHafalan.toleransi_surat : globalTolerance.toleransiSuratHafalan;
+
+  const targetBacaanScore = getBacaanScore('iqro', tIqro.target_iqro_jilid, tIqro.target_iqro_halaman);
+  const targetHafalanScore = getHafalanScore(tHafalan.target_hafalan_juz, tHafalan.target_surat_awal, tHafalan.target_ayat_akhir);
+  const targetPageIndex = getIqroPageIndex(tIqro.target_iqro_jilid, tIqro.target_iqro_halaman);
+
+  const targetBacaanLabel = `Jilid ${tIqro.target_iqro_jilid} Hal ${tIqro.target_iqro_halaman}`;
+  const targetHafalanLabel = `${tHafalan.target_surat_awal || 'Juz ' + (tHafalan.target_hafalan_juz || 30)} Ayat ${tHafalan.target_ayat_akhir || 1}`;
+
+  // Bacaan
+  let capaianBacaan = 'Belum ada laporan';
+  let statusKetuntasanBacaan = 'Tertinggal';
+  if (bacaanReports.length > 0) {
+    const latest = bacaanReports[0];
+    capaianBacaan = latest.report_type === 'iqro'
+      ? `Jilid ${latest.iqro_jilid} Hal ${latest.iqro_halaman}`
+      : `Juz ${latest.juz} ${latest.surat} (${latest.ayat_dari}-${latest.ayat_sampai})`;
+    const isTercapai = latest.report_type === 'quran' || getBacaanScore(latest.report_type, latest.iqro_jilid, latest.iqro_halaman) >= targetBacaanScore;
+    if (isTercapai) {
+      statusKetuntasanBacaan = 'Tercapai';
+    } else {
+      const pageDiff = targetPageIndex - getIqroPageIndex(latest.iqro_jilid, latest.iqro_halaman);
+      statusKetuntasanBacaan = pageDiff <= tolBacaan ? 'Hampir Tercapai' : 'Tertinggal';
+    }
+  } else {
+    const initJilid = parseInt(student.iqro_jilid) || 0;
+    const initHal = parseInt(student.iqro_halaman) || 0;
+    if (initJilid > 0) {
+      capaianBacaan = `Data Awal: Jilid ${initJilid} Hal ${initHal}`;
+      const isTercapai = getBacaanScore('iqro', initJilid, initHal) >= targetBacaanScore;
+      if (isTercapai) {
+        statusKetuntasanBacaan = 'Tercapai';
+      } else {
+        const pageDiff = targetPageIndex - getIqroPageIndex(initJilid, initHal);
+        statusKetuntasanBacaan = pageDiff <= tolBacaan ? 'Hampir Tercapai' : 'Tertinggal';
+      }
+    } else {
+      const pageDiff = targetPageIndex - 1;
+      statusKetuntasanBacaan = (pageDiff <= tolBacaan && targetPageIndex <= tolBacaan) ? 'Hampir Tercapai' : 'Tertinggal';
+    }
+  }
+
+  // Hafalan
+  const targetSurat = tHafalan.target_surat_awal || (getSuratByJuz(tHafalan.target_hafalan_juz || 30)[0]?.name || 'An-Naba');
+  let targetSuratIdx = getHafalanSuratIndex(targetSurat);
+  if (targetSuratIdx === -1) targetSuratIdx = getHafalanSuratIndex('An-Naba');
+
+  let capaianHafalan = 'Belum ada laporan';
+  let statusKetuntasanHafalan = 'Tertinggal';
+  if (hafalanReports.length > 0) {
+    const latest = hafalanReports[0];
+    capaianHafalan = `Juz ${latest.juz} ${latest.surat} (${latest.ayat_dari}-${latest.ayat_sampai})`;
+    if (getHafalanScore(latest.juz, latest.surat, latest.ayat_sampai) >= targetHafalanScore) {
+      statusKetuntasanHafalan = 'Tercapai';
+    } else {
+      const studentSuratIdx = getHafalanSuratIndex(latest.surat);
+      if (studentSuratIdx !== -1) {
+        const suratDiff = targetSuratIdx - studentSuratIdx;
+        statusKetuntasanHafalan = (suratDiff <= tolHafalan && suratDiff >= 0) ? 'Hampir Tercapai' : 'Tertinggal';
+      }
+    }
+  }
+
+  return {
+    capaianBacaan,
+    targetBacaanLabel,
+    statusKetuntasanBacaan,
+    capaianHafalan,
+    targetHafalanLabel,
+    statusKetuntasanHafalan
+  };
+}
+
+function getSingleReportKetuntasan(r, student) {
+  if (!student) return '-';
+  const grade = student.grade;
+  if (r.report_type === 'iqro' || r.report_type === 'quran') {
+    const tIqro = allData.find(x => x.type === 'setting' && x.subject === `iqro_target_${grade}`)?.data;
+    if (!tIqro) return 'Belum ada target';
+    const targetScore = getBacaanScore('iqro', tIqro.target_iqro_jilid, tIqro.target_iqro_halaman);
+    const reportScore = getBacaanScore(r.report_type, r.iqro_jilid, r.iqro_halaman);
+    return reportScore >= targetScore ? 'Tuntas' : 'Belum Tuntas';
+  }
+  if (r.report_type === 'hafalan') {
+    const tHafalan = allData.find(x => x.type === 'setting' && x.subject === `hafalan_target_${grade}`)?.data;
+    if (!tHafalan) return 'Belum ada target';
+    const targetScore = getHafalanScore(tHafalan.target_hafalan_juz, tHafalan.target_surat_awal, tHafalan.target_ayat_akhir);
+    const reportScore = getHafalanScore(r.juz, r.surat, r.ayat_sampai);
+    return reportScore >= targetScore ? 'Tuntas' : 'Belum Tuntas';
+  }
+  return '-';
+}
+
+function exportStatsExcel() {
+  if (typeof XLSX === 'undefined') {
+    showToast('Library Excel belum termuat, periksa koneksi internet', 'error');
+    return;
+  }
+
+  const reports = getReportsByPeriod(statsPeriod);
+  const latestReports = getLatestStudentStatus(reports);
+  const students = getStudents();
+  const map = getGradeKelasMap();
+  const tol = getKetuntasanTolerance();
+  const halaqohMap = getStudentHalaqohMap();
+
+  const countMumtaz = latestReports.filter(r => normalizeReportStatus(r.status) === 'Mumtaz').length;
+  const countJayyidJiddan = latestReports.filter(r => normalizeReportStatus(r.status) === 'Jayyid jiddan').length;
+  const countJayyid = latestReports.filter(r => normalizeReportStatus(r.status) === 'Jayyid').length;
+  const countRasib = latestReports.filter(r => normalizeReportStatus(r.status) === 'Rasib').length;
+  const total = latestReports.length || 1;
+  const reportCount = reports.length;
+  const totalLulus = countMumtaz + countJayyidJiddan + countJayyid;
+  const avg = latestReports.length > 0 ? Math.round(totalLulus / latestReports.length * 100) : 0;
+
+  // ===== SHEET 1: RINGKASAN STATISTIK (DATA SUDAH JADI SEPERTI PDF) =====
+  const summaryAoa = [
+    ['LAPORAN STATISTIK PEMBELAJARAN AL-QUR\'AN'],
+    ['Periode Laporan', getPeriodLabel()],
+    ['Total Laporan Masuk', reportCount],
+    ['Tanggal Export', new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('id-ID')],
+    [],
+    ['1. STATUS CAPAIAN LAPORAN SISWA (UPDATE TERAKHIR)'],
+    ['Status', 'Jumlah Siswa', 'Persentase (%)'],
+    ['Mumtaz', countMumtaz, latestReports.length > 0 ? Math.round(countMumtaz / total * 100) : 0],
+    ['Jayyid jiddan', countJayyidJiddan, latestReports.length > 0 ? Math.round(countJayyidJiddan / total * 100) : 0],
+    ['Jayyid', countJayyid, latestReports.length > 0 ? Math.round(countJayyid / total * 100) : 0],
+    ['Rasib (Mengulang)', countRasib, latestReports.length > 0 ? Math.round(countRasib / total * 100) : 0],
+    ['Total Siswa Disimak', latestReports.length, latestReports.length > 0 ? 100 : 0],
+    [],
+    ['2. PROGRESS KETUNTASAN TARGET PER TINGKAT (GRADE)'],
+    ['Tingkat (Grade)', 'Total Siswa', 'Bacaan: Tercapai', 'Bacaan: Hampir Tercapai', 'Bacaan: Tertinggal', 'Bacaan: % Tercapai', 'Hafalan: Tercapai', 'Hafalan: Hampir Tercapai', 'Hafalan: Tertinggal', 'Hafalan: % Tercapai']
+  ];
+
+  let grandTotalSiswa = 0;
+  let grandTercapaiB = 0, grandHampirB = 0, grandTertinggalB = 0;
+  let grandTercapaiH = 0, grandHampirH = 0, grandTertinggalH = 0;
+
+  Object.keys(map).forEach(gradeName => {
+    const ks = students.filter(s => s.grade === gradeName);
+    const totalSiswa = ks.length;
+    const stMetrics = calculateTuntasMetrics(ks, reports);
+    const pctB = totalSiswa > 0 ? Math.round((stMetrics.tuntasBacaan / totalSiswa) * 100) : 0;
+    const pctH = totalSiswa > 0 ? Math.round((stMetrics.tuntasHafalan / totalSiswa) * 100) : 0;
+
+    grandTotalSiswa += totalSiswa;
+    grandTercapaiB += stMetrics.tuntasBacaan;
+    grandHampirB += stMetrics.hampirTercapaiBacaan;
+    grandTertinggalB += stMetrics.tertinggalBacaan;
+    grandTercapaiH += stMetrics.tuntasHafalan;
+    grandHampirH += stMetrics.hampirTercapaiHafalan;
+    grandTertinggalH += stMetrics.tertinggalHafalan;
+
+    summaryAoa.push([
+      gradeName,
+      totalSiswa,
+      stMetrics.tuntasBacaan,
+      stMetrics.hampirTercapaiBacaan,
+      stMetrics.tertinggalBacaan,
+      pctB,
+      stMetrics.tuntasHafalan,
+      stMetrics.hampirTercapaiHafalan,
+      stMetrics.tertinggalHafalan,
+      pctH
+    ]);
+  });
+
+  const grandPctB = grandTotalSiswa > 0 ? Math.round((grandTercapaiB / grandTotalSiswa) * 100) : 0;
+  const grandPctH = grandTotalSiswa > 0 ? Math.round((grandTercapaiH / grandTotalSiswa) * 100) : 0;
+  summaryAoa.push([
+    'TOTAL KESELURUHAN',
+    grandTotalSiswa,
+    grandTercapaiB,
+    grandHampirB,
+    grandTertinggalB,
+    grandPctB,
+    grandTercapaiH,
+    grandHampirH,
+    grandTertinggalH,
+    grandPctH
+  ]);
+  summaryAoa.push([`Keterangan Toleransi: Hampir Tercapai = Bacaan <= ${tol.toleransiHalamanBacaan} halaman sebelum target / Hafalan <= ${tol.toleransiSuratHafalan} surat sebelum target`]);
+
+  summaryAoa.push(
+    [],
+    ['3. KOMPOSISI TIPE LAPORAN MASUK'],
+    ['Tipe Laporan', 'Jumlah Entri'],
+    ['Iqro\'', reports.filter(r => r.report_type === 'iqro').length],
+    ['Bacaan Al-Qur\'an', reports.filter(r => r.report_type === 'quran').length],
+    ['Hafalan', reports.filter(r => r.report_type === 'hafalan').length],
+    ['Total Entri', reportCount],
+    [],
+    ['4. RINGKASAN UMUM'],
+    ['Total Siswa Terdaftar', students.length],
+    ['Total Entri Laporan Dalam Periode Ini', reportCount],
+    ['Rata-rata Tingkat Kelancaran Siswa (%)', avg]
+  );
+
+  const wsSummary = XLSX.utils.aoa_to_sheet(summaryAoa);
+  wsSummary['!cols'] = [
+    { wch: 28 }, { wch: 16 }, { wch: 18 }, { wch: 22 }, { wch: 18 },
+    { wch: 18 }, { wch: 18 }, { wch: 22 }, { wch: 18 }, { wch: 18 }
+  ];
+
+  // ===== SHEET 2: DATA RAW LAPORAN (UNTUK DIOLAH TIM MONITORING) =====
+  const sortedRawReports = [...reports].sort((a, b) => {
+    const dDiff = new Date(b.tanggal || 0) - new Date(a.tanggal || 0);
+    if (dDiff !== 0) return dDiff;
+    return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+  });
+
+  const rawReportsAoa = [
+    [
+      'No', 'ID Laporan', 'Tanggal', 'ID Siswa', 'Nama Siswa', 'Tingkat (Grade)', 'Kelas',
+      'Halaqoh', 'Guru Pembimbing', 'Kategori', 'Tipe Laporan', 'Jilid Iqro', 'Halaman Iqro',
+      'Juz', 'Surat', 'Ayat Dari', 'Ayat Sampai', 'Jumlah Ayat', 'Status Kelancaran',
+      'Ketuntasan Target', 'Catatan Guru', 'Waktu Input'
+    ]
+  ];
+
+  sortedRawReports.forEach((r, idx) => {
+    const student = students.find(s => s.__backendId === r.student_id);
+    const hInfo = halaqohMap[r.student_id] || { halaqohName: '-', teacherName: '-' };
+    const isIqro = r.report_type === 'iqro';
+    const kategori = (isIqro || r.report_type === 'quran') ? 'Bacaan' : 'Hafalan';
+    const ayatDari = !isIqro ? (parseInt(r.ayat_dari) || 0) : '';
+    const ayatSampai = !isIqro ? (parseInt(r.ayat_sampai) || 0) : '';
+    const jumlahAyat = (!isIqro && ayatSampai >= ayatDari && ayatDari > 0) ? (ayatSampai - ayatDari + 1) : (!isIqro ? 0 : '');
+
+    rawReportsAoa.push([
+      idx + 1,
+      r.__backendId || '',
+      extractDateStr(r.tanggal) || '-',
+      r.student_id || '',
+      student?.name || '-',
+      student?.grade || '-',
+      student?.kelas || '-',
+      hInfo.halaqohName,
+      hInfo.teacherName,
+      kategori,
+      r.report_type || '-',
+      isIqro ? (parseInt(r.iqro_jilid) || 0) : '',
+      isIqro ? (parseInt(r.iqro_halaman) || 0) : '',
+      !isIqro ? (parseInt(r.juz) || 0) : '',
+      !isIqro ? (r.surat || '') : '',
+      ayatDari,
+      ayatSampai,
+      jumlahAyat,
+      normalizeReportStatus(r.status) || '-',
+      getSingleReportKetuntasan(r, student),
+      r.catatan || '',
+      r.created_at || ''
+    ]);
+  });
+
+  const wsRawReports = XLSX.utils.aoa_to_sheet(rawReportsAoa);
+  wsRawReports['!cols'] = [
+    { wch: 5 }, { wch: 18 }, { wch: 12 }, { wch: 18 }, { wch: 24 }, { wch: 15 }, { wch: 13 },
+    { wch: 20 }, { wch: 22 }, { wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 13 },
+    { wch: 6 }, { wch: 18 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 16 },
+    { wch: 16 }, { wch: 30 }, { wch: 22 }
+  ];
+
+  // ===== SHEET 3: DATA RAW SISWA (REKAP EVALUASI PER SISWA) =====
+  const rawStudentsAoa = [
+    [
+      'No', 'ID Siswa', 'Nama Siswa', 'Tingkat (Grade)', 'Kelas', 'Halaqoh', 'Guru Pembimbing',
+      'Jumlah Laporan (Periode)', 'Tanggal Laporan Terakhir', 'Status Kelancaran Terakhir',
+      'Capaian Bacaan Terakhir', 'Target Bacaan Grade', 'Ketuntasan Bacaan',
+      'Capaian Hafalan Terakhir', 'Target Hafalan Grade', 'Ketuntasan Hafalan'
+    ]
+  ];
+
+  const sortedStudents = [...students].sort((a, b) => (a.grade || '').localeCompare(b.grade || '') || (a.kelas || '').localeCompare(b.kelas || '') || (a.name || '').localeCompare(b.name || ''));
+  sortedStudents.forEach((student, idx) => {
+    const stReports = reports.filter(r => r.student_id === student.__backendId);
+    const stSorted = [...stReports].sort((a, b) => new Date(b.tanggal || 0) - new Date(a.tanggal || 0) || new Date(b.created_at || 0) - new Date(a.created_at || 0));
+    const latest = stSorted[0];
+    const hInfo = halaqohMap[student.__backendId] || { halaqohName: '-', teacherName: '-' };
+    const evalRes = evaluateStudentTargetsForExport(student, stReports, tol);
+
+    rawStudentsAoa.push([
+      idx + 1,
+      student.__backendId || '',
+      student.name || '-',
+      student.grade || '-',
+      student.kelas || '-',
+      hInfo.halaqohName,
+      hInfo.teacherName,
+      stReports.length,
+      latest ? (extractDateStr(latest.tanggal) || '-') : '-',
+      latest ? normalizeReportStatus(latest.status) : '-',
+      evalRes.capaianBacaan,
+      evalRes.targetBacaanLabel,
+      evalRes.statusKetuntasanBacaan,
+      evalRes.capaianHafalan,
+      evalRes.targetHafalanLabel,
+      evalRes.statusKetuntasanHafalan
+    ]);
+  });
+
+  const wsRawStudents = XLSX.utils.aoa_to_sheet(rawStudentsAoa);
+  wsRawStudents['!cols'] = [
+    { wch: 5 }, { wch: 18 }, { wch: 24 }, { wch: 15 }, { wch: 13 }, { wch: 20 }, { wch: 22 },
+    { wch: 16 }, { wch: 18 }, { wch: 20 },
+    { wch: 28 }, { wch: 20 }, { wch: 18 },
+    { wch: 28 }, { wch: 24 }, { wch: 18 }
+  ];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, wsSummary, 'Ringkasan Statistik');
+  XLSX.utils.book_append_sheet(wb, wsRawReports, 'Data RAW Laporan');
+  XLSX.utils.book_append_sheet(wb, wsRawStudents, 'Data RAW Siswa');
+
+  XLSX.writeFile(wb, `Statistik-${statsPeriod}-${today().replace(/-/g, '')}.xlsx`);
+  showToast('Statistik & Data RAW Excel berhasil diunduh', 'success');
 }

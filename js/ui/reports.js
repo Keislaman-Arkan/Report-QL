@@ -217,12 +217,9 @@ function handleReportTableSearch(val) {
   }
 }
 
-function renderReports(el) {
+function getFilteredLatestReports() {
   let reports = getReports();
   const students = getStudents();
-  const map = getGradeKelasMap();
-  const gradeList = Object.keys(map);
-  const classList = reportFilterGrade ? (map[reportFilterGrade] || []) : getAllClassesFlat();
 
   if (reportFilterType === 'bacaan') reports = reports.filter(r => r.report_type === 'iqro' || r.report_type === 'quran');
   if (reportFilterType === 'hafalan') reports = reports.filter(r => r.report_type === 'hafalan');
@@ -259,119 +256,213 @@ function renderReports(el) {
     const key = `${r.student_id}_${category}`;
     latestReportsMap[key] = r;
   });
-  reports = Object.values(latestReportsMap);
+
+  return Object.values(latestReportsMap).sort((a, b) => {
+    const dateDiff = new Date(b.tanggal || 0) - new Date(a.tanggal || 0);
+    if (dateDiff !== 0) return dateDiff;
+    return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+  });
+}
+
+function getReportKetuntasanInfo(report, student) {
+  if (!student) return { status: '-', targetLabel: '-' };
+  const grade = student.grade;
+
+  if (report.report_type === 'iqro' || report.report_type === 'quran') {
+    const tIqro = allData.find(x => x.type === 'setting' && x.subject === `iqro_target_${grade}`)?.data;
+    if (!tIqro) return { status: 'Belum ada target', targetLabel: '-' };
+    const targetScore = getBacaanScore('iqro', tIqro.target_iqro_jilid, tIqro.target_iqro_halaman);
+    const reportScore = getBacaanScore(report.report_type, report.iqro_jilid, report.iqro_halaman);
+    const tuntas = reportScore >= targetScore;
+    const targetLabel = `Target: Jilid ${tIqro.target_iqro_jilid} Hal ${tIqro.target_iqro_halaman}`;
+    return { status: tuntas ? 'Tuntas' : 'Belum Tuntas', tuntas, targetLabel };
+  } else if (report.report_type === 'hafalan') {
+    const tHafalan = allData.find(x => x.type === 'setting' && x.subject === `hafalan_target_${grade}`)?.data;
+    if (!tHafalan) return { status: 'Belum ada target', targetLabel: '-' };
+    const targetScore = getHafalanScore(tHafalan.target_hafalan_juz, tHafalan.target_surat_awal, tHafalan.target_ayat_akhir);
+    const reportScore = getHafalanScore(report.juz, report.surat, report.ayat_sampai);
+    const tuntas = reportScore >= targetScore;
+    const targetLabel = `Target: ${tHafalan.target_surat_awal || 'Juz ' + tHafalan.target_hafalan_juz} s/d ayat ${tHafalan.target_ayat_akhir}`;
+    return { status: tuntas ? 'Tuntas' : 'Belum Tuntas', tuntas, targetLabel };
+  }
+  return { status: '-', targetLabel: '-' };
+}
+
+function getReportPerkembanganData(r, allReports, students) {
+  const isBacaan = r.report_type === 'iqro' || r.report_type === 'quran';
+  const student = students.find(s => s.__backendId === r.student_id);
+
+  function toDateStr(val) {
+    if (!val) return '';
+    const s = String(val).trim();
+    const match = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    return match ? match[1] : '';
+  }
+
+  let myReports = allReports.filter(x =>
+    x.student_id === r.student_id &&
+    (isBacaan ? (x.report_type === 'iqro' || x.report_type === 'quran') : x.report_type === 'hafalan')
+  );
+
+  const promoteDateStr = student ? toDateStr(student.class_updated_at) : '';
+  if (promoteDateStr) {
+    myReports = myReports.filter(x => toDateStr(x.tanggal) > promoteDateStr);
+  }
+
+  if (myReports.length === 0) return null;
+
+  const sorted = [...myReports].sort((a, b) => {
+    const da = new Date(a.tanggal || 0);
+    const db = new Date(b.tanggal || 0);
+    if (da - db !== 0) return da - db;
+    return new Date(a.created_at || 0) - new Date(b.created_at || 0);
+  });
+
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  let totalAyat = 0;
+  let totalHal = 0;
+
+  const sortedIqro = sorted.filter(cr => cr.report_type === 'iqro');
+  if (sortedIqro.length > 0) {
+    if (sortedIqro.length === 1) {
+      totalHal = 1;
+    } else {
+      const firstIqro = sortedIqro[0];
+      const lastIqro = sortedIqro[sortedIqro.length - 1];
+      const firstIndex = (parseInt(firstIqro.iqro_jilid - 1) || 0) * 30 + (parseInt(firstIqro.iqro_halaman) || 1);
+      const lastIndex = (parseInt(lastIqro.iqro_jilid - 1) || 0) * 30 + (parseInt(lastIqro.iqro_halaman) || 1);
+      totalHal = Math.max(0, lastIndex - firstIndex);
+    }
+  }
+
+  sorted.forEach(cr => {
+    if (cr.report_type !== 'iqro') {
+      const d = parseInt(cr.ayat_dari) || 0;
+      const s = parseInt(cr.ayat_sampai) || 0;
+      if (s >= d) totalAyat += (s - d + 1);
+    }
+  });
+
+  let totalText = '';
+  if (isBacaan) {
+    if (totalHal > 0 && totalAyat > 0) totalText = `+${totalHal} Hal, +${totalAyat} Ayat`;
+    else if (totalHal > 0) totalText = `+${totalHal} Halaman`;
+    else if (totalAyat > 0) totalText = `+${totalAyat} Ayat`;
+  } else {
+    totalText = `+${totalAyat} Ayat`;
+  }
+
+  const firstDetail = first.report_type === 'iqro' ? `Jilid ${first.iqro_jilid} Hal ${first.iqro_halaman}` : `${first.surat} ${first.ayat_dari}-${first.ayat_sampai}`;
+  const lastDetail = last.report_type === 'iqro' ? `Jilid ${last.iqro_jilid} Hal ${last.iqro_halaman}` : `${last.surat} ${last.ayat_dari}-${last.ayat_sampai}`;
+
+  return {
+    totalText,
+    singleReport: myReports.length <= 1,
+    firstDetail,
+    lastDetail
+  };
+}
+
+function exportReportsExcel() {
+  if (typeof XLSX === 'undefined') {
+    showToast('Library Excel belum termuat, periksa koneksi internet', 'error');
+    return;
+  }
+
+  const reports = getFilteredLatestReports();
+  if (!reports.length) {
+    showToast('Tidak ada data laporan untuk diexport', 'warning');
+    return;
+  }
+
+  const students = getStudents();
+  const allReports = getReports();
+
+  const kategoriLabel = reportFilterType === 'bacaan' ? 'Bacaan' : reportFilterType === 'hafalan' ? 'Hafalan' : 'Semua Kategori';
+  const aoa = [
+    ['LAPORAN PERKEMBANGAN BELAJAR AL-QUR\'AN'],
+    ['Kategori', kategoriLabel, 'Tingkat', reportFilterGrade || 'Semua Tingkat'],
+    ['Kelas', reportFilterClass || 'Semua Kelas', 'Pencarian', reportSearchQuery || '-'],
+    ['Tanggal Export', new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }), 'Total Data', reports.length],
+    [],
+    ['No', 'Tanggal', 'Nama Siswa', 'Tingkat (Grade)', 'Kelas', 'Kategori', 'Tipe', 'Detail', 'Status', 'Catatan', 'Perkembangan', 'Ketuntasan Target', 'Target Grade']
+  ];
+
+  reports.forEach((r, idx) => {
+    const student = students.find(s => s.__backendId === r.student_id);
+    const kategori = (r.report_type === 'iqro' || r.report_type === 'quran') ? 'Bacaan' : 'Hafalan';
+    const detail = r.report_type === 'iqro'
+      ? `Jilid ${r.iqro_jilid} Hal ${r.iqro_halaman}`
+      : `Juz ${r.juz} ${r.surat} (${r.ayat_dari}-${r.ayat_sampai})`;
+    const statusLabel = getStatusBadgeStyle(r.status).label;
+    const ket = getReportKetuntasanInfo(r, student);
+    const perk = getReportPerkembanganData(r, allReports, students);
+    let perkText = '-';
+    if (perk) {
+      perkText = perk.singleReport
+        ? `${perk.totalText} (Baru 1 laporan)`
+        : `${perk.totalText} (Awal: ${perk.firstDetail} | Akhir: ${perk.lastDetail})`;
+    }
+
+    aoa.push([
+      idx + 1,
+      r.tanggal || '-',
+      student?.name || '-',
+      student?.grade || '-',
+      student?.kelas || '-',
+      kategori,
+      r.report_type || '-',
+      detail,
+      statusLabel,
+      r.catatan || '-',
+      perkText,
+      ket.status,
+      ket.targetLabel
+    ]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [
+    { wch: 5 }, { wch: 13 }, { wch: 24 }, { wch: 16 }, { wch: 14 },
+    { wch: 10 }, { wch: 10 }, { wch: 28 }, { wch: 14 }, { wch: 30 },
+    { wch: 36 }, { wch: 16 }, { wch: 28 }
+  ];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Rekap Laporan');
+  XLSX.writeFile(wb, `Laporan-Perkembangan-${today().replace(/-/g, '')}.xlsx`);
+  showToast('Laporan Excel berhasil diunduh', 'success');
+}
+
+function renderReports(el) {
+  const reports = getFilteredLatestReports();
+  const students = getStudents();
+  const map = getGradeKelasMap();
+  const gradeList = Object.keys(map);
+  const classList = reportFilterGrade ? (map[reportFilterGrade] || []) : getAllClassesFlat();
 
   function getKetuntasanBadge(report, student) {
-    if (!student) return '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-400">-</span>';
-    const grade = student.grade;
-
-    if (report.report_type === 'iqro' || report.report_type === 'quran') {
-      const tIqro = allData.find(x => x.type === 'setting' && x.subject === `iqro_target_${grade}`)?.data;
-      if (!tIqro) return '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-400">Belum ada target</span>';
-      const targetScore = getBacaanScore('iqro', tIqro.target_iqro_jilid, tIqro.target_iqro_halaman);
-      const reportScore = getBacaanScore(report.report_type, report.iqro_jilid, report.iqro_halaman);
-      const tuntas = reportScore >= targetScore;
-      const targetLabel = `Target: Jilid ${tIqro.target_iqro_jilid} Hal ${tIqro.target_iqro_halaman}`;
-      return tuntas
-        ? `<span title="${targetLabel}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">✓ Tuntas</span>`
-        : `<span title="${targetLabel}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200">⏳ Belum Tuntas</span>`;
-
-    } else if (report.report_type === 'hafalan') {
-      const tHafalan = allData.find(x => x.type === 'setting' && x.subject === `hafalan_target_${grade}`)?.data;
-      if (!tHafalan) return '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-400">Belum ada target</span>';
-      const targetScore = getHafalanScore(tHafalan.target_hafalan_juz, tHafalan.target_surat_awal, tHafalan.target_ayat_akhir);
-      const reportScore = getHafalanScore(report.juz, report.surat, report.ayat_sampai);
-      const tuntas = reportScore >= targetScore;
-      const targetLabel = `Target: ${tHafalan.target_surat_awal || 'Juz ' + tHafalan.target_hafalan_juz} s/d ayat ${tHafalan.target_ayat_akhir}`;
-      return tuntas
-        ? `<span title="${targetLabel}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">✓ Tuntas</span>`
-        : `<span title="${targetLabel}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200">⏳ Belum Tuntas</span>`;
-    }
-    return '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-400">-</span>';
+    const info = getReportKetuntasanInfo(report, student);
+    if (info.status === '-') return '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-400">-</span>';
+    if (info.status === 'Belum ada target') return '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-400">Belum ada target</span>';
+    return info.tuntas
+      ? `<span title="${info.targetLabel}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">✓ Tuntas</span>`
+      : `<span title="${info.targetLabel}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200">⏳ Belum Tuntas</span>`;
   }
 
   function getPerkembangan(r, allReports) {
-    const isBacaan = r.report_type === 'iqro' || r.report_type === 'quran';
-    const student = students.find(s => s.__backendId === r.student_id);
-
-    // Helper: normalize any date value to YYYY-MM-DD string
-    function toDateStr(val) {
-      if (!val) return '';
-      const s = String(val).trim();
-      const match = s.match(/^(\d{4}-\d{2}-\d{2})/);
-      return match ? match[1] : '';
+    const data = getReportPerkembanganData(r, allReports, students);
+    if (!data) return '-';
+    if (data.singleReport) {
+      return `<span class="text-[11px] text-slate-400 font-medium">${data.totalText} <br/>(Baru 1 laporan)</span>`;
     }
-
-    let myReports = allReports.filter(x => 
-      x.student_id === r.student_id && 
-      (isBacaan ? (x.report_type === 'iqro' || x.report_type === 'quran') : x.report_type === 'hafalan')
-    );
-
-    // Filter by class_updated_at if student has been promoted
-    const promoteDateStr = student ? toDateStr(student.class_updated_at) : '';
-    if (promoteDateStr) {
-      myReports = myReports.filter(x => toDateStr(x.tanggal) > promoteDateStr);
-    }
-    
-    if (myReports.length === 0) return '-';
-    
-    const sorted = [...myReports].sort((a,b) => {
-      const da = new Date(a.tanggal || 0);
-      const db = new Date(b.tanggal || 0);
-      if (da - db !== 0) return da - db;
-      return new Date(a.created_at || 0) - new Date(b.created_at || 0);
-    });
-
-    const first = sorted[0];
-    const last = sorted[sorted.length - 1];
-
-    let totalAyat = 0;
-    let totalHal = 0;
-    
-    const sortedIqro = sorted.filter(cr => cr.report_type === 'iqro');
-    if (sortedIqro.length > 0) {
-      if (sortedIqro.length === 1) {
-        totalHal = 1; // Only 1 report, count as 1 page
-      } else {
-        const firstIqro = sortedIqro[0];
-        const lastIqro = sortedIqro[sortedIqro.length - 1];
-        const firstIndex = (parseInt(firstIqro.iqro_jilid - 1) || 0) * 30 + (parseInt(firstIqro.iqro_halaman) || 1);
-        const lastIndex = (parseInt(lastIqro.iqro_jilid - 1) || 0) * 30 + (parseInt(lastIqro.iqro_halaman) || 1);
-        totalHal = lastIndex - firstIndex;
-        if (totalHal < 0) totalHal = 0;
-      }
-    }
-
-    sorted.forEach(cr => {
-      if (cr.report_type !== 'iqro') {
-        let d = parseInt(cr.ayat_dari)||0;
-        let s = parseInt(cr.ayat_sampai)||0;
-        if (s >= d) totalAyat += (s - d + 1);
-      }
-    });
-
-    let totalText = '';
-    if (isBacaan) {
-      if (totalHal > 0 && totalAyat > 0) totalText = `+${totalHal} Hal, +${totalAyat} Ayat`;
-      else if (totalHal > 0) totalText = `+${totalHal} Halaman`;
-      else if (totalAyat > 0) totalText = `+${totalAyat} Ayat`;
-    } else {
-      totalText = `+${totalAyat} Ayat`;
-    }
-    
-    if (myReports.length <= 1) {
-      return `<span class="text-[11px] text-slate-400 font-medium">${totalText} <br/>(Baru 1 laporan)</span>`;
-    }
-
-    let firstDetail = first.report_type==='iqro'? `Jilid ${first.iqro_jilid} Hal ${first.iqro_halaman}` : `${first.surat} ${first.ayat_dari}-${first.ayat_sampai}`;
-    let lastDetail = last.report_type==='iqro'? `Jilid ${last.iqro_jilid} Hal ${last.iqro_halaman}` : `${last.surat} ${last.ayat_dari}-${last.ayat_sampai}`;
-
     return `
       <div class="text-xs">
-        <div class="font-bold text-indigo-600 mb-0.5">${totalText}</div>
+        <div class="font-bold text-indigo-600 mb-0.5">${data.totalText}</div>
         <div class="text-[10px] text-slate-500 leading-tight whitespace-nowrap">
-          Awal: ${firstDetail}<br>
-          Akhir: ${lastDetail}
+          Awal: ${data.firstDetail}<br>
+          Akhir: ${data.lastDetail}
         </div>
       </div>
     `;
@@ -393,12 +484,17 @@ function renderReports(el) {
       </div>
     </div>
 
-    <!-- Screen Title & Print Button (Hidden when printing) -->
-    <div class="flex justify-between items-center mb-6 no-print">
+    <!-- Screen Title & Print/Export Buttons (Hidden when printing) -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 no-print">
       <h2 class="text-2xl font-bold text-slate-800">Rekap Histori Laporan</h2>
-      <button onclick="window.print()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-md transition flex items-center gap-2">
-        <i data-lucide="printer" class="w-4 h-4"></i> Cetak Laporan
-      </button>
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <button onclick="exportReportsExcel()" class="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-md transition flex items-center justify-center gap-2">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Export Excel
+        </button>
+        <button onclick="window.print()" class="flex-1 sm:flex-none bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-md transition flex items-center justify-center gap-2">
+          <i data-lucide="printer" class="w-4 h-4"></i> Cetak Laporan
+        </button>
+      </div>
     </div>
     
     <div class="bg-white p-4 md:p-5 rounded-2xl shadow-sm border border-slate-100 mb-6 no-print">
