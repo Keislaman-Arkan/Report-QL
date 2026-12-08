@@ -170,6 +170,31 @@ async function saveReportHafalan(){
 }
 
 let reportSearchQuery = "";
+let reportShowAll = false;
+
+function hasActiveReportFilter() {
+  return Boolean(
+    reportFilterType ||
+    reportFilterGrade ||
+    reportFilterClass ||
+    (reportSearchQuery && reportSearchQuery.trim()) ||
+    reportShowAll
+  );
+}
+
+function showAllReports() {
+  reportShowAll = true;
+  renderPage();
+}
+
+function resetReportFilters() {
+  reportFilterType = '';
+  reportFilterGrade = '';
+  reportFilterClass = '';
+  reportSearchQuery = '';
+  reportShowAll = false;
+  renderPage();
+}
 
 function toggleNoteExpansion(el) {
   if (el.classList.contains('truncate')) {
@@ -185,35 +210,16 @@ function setReportFilter(field, val) {
   if (field === 'type') reportFilterType = val;
   if (field === 'grade') { reportFilterGrade = val; reportFilterClass = ''; }
   if (field === 'kelas') reportFilterClass = val;
+  reportShowAll = false;
   renderPage();
 }
 
 function handleReportTableSearch(val) {
   reportSearchQuery = val;
-  const query = val.toLowerCase().trim();
-  const rows = document.querySelectorAll("#report-table-body tr:not(#report-table-no-results)");
-  let hasVisibleRows = false;
-  
-  rows.forEach(row => {
-    const nameCell = row.querySelector(".report-student-name-cell");
-    if (nameCell) {
-      const name = nameCell.childNodes[0].textContent.toLowerCase();
-      if (name.includes(query)) {
-        row.style.display = "";
-        hasVisibleRows = true;
-      } else {
-        row.style.display = "none";
-      }
-    }
-  });
-
-  const noResultsRow = document.getElementById("report-table-no-results");
-  if (noResultsRow) {
-    if (!hasVisibleRows && rows.length > 0) {
-      noResultsRow.style.display = "";
-    } else {
-      noResultsRow.style.display = "none";
-    }
+  const container = document.getElementById('report-content-area');
+  if (container) {
+    container.innerHTML = renderReportContentHtml();
+    if (window.lucide) lucide.createIcons();
   }
 }
 
@@ -370,6 +376,11 @@ function exportReportsExcel() {
     return;
   }
 
+  if (!hasActiveReportFilter()) {
+    showToast('Pilih filter atau cari nama siswa terlebih dahulu sebelum export', 'warning');
+    return;
+  }
+
   const reports = getFilteredLatestReports();
   if (!reports.length) {
     showToast('Tidak ada data laporan untuk diexport', 'warning');
@@ -435,12 +446,27 @@ function exportReportsExcel() {
   showToast('Laporan Excel berhasil diunduh', 'success');
 }
 
-function renderReports(el) {
+function renderReportContentHtml() {
+  if (!hasActiveReportFilter()) {
+    return `
+      <div class="bg-white rounded-2xl p-10 md:p-14 text-center shadow-sm border border-slate-100 no-print">
+        <div class="w-16 h-16 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="filter" class="w-8 h-8"></i>
+        </div>
+        <h3 class="text-lg font-bold text-slate-800 mb-2">Pilih Filter atau Cari Siswa Terlebih Dahulu</h3>
+        <p class="text-sm text-slate-500 max-w-md mx-auto mb-6">
+          Untuk menjaga performa tetap ringan, data rekap laporan hanya ditampilkan setelah Anda memilih <strong>Kategori</strong>, <strong>Tingkat</strong>, <strong>Kelas</strong>, atau mengetikkan <strong>Nama Siswa</strong>.
+        </p>
+        <button type="button" onclick="showAllReports()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-semibold transition">
+          <i data-lucide="list" class="w-4 h-4"></i> Tampilkan Semua Data
+        </button>
+      </div>
+    `;
+  }
+
   const reports = getFilteredLatestReports();
   const students = getStudents();
-  const map = getGradeKelasMap();
-  const gradeList = Object.keys(map);
-  const classList = reportFilterGrade ? (map[reportFilterGrade] || []) : getAllClassesFlat();
+  const allReports = getReports();
 
   function getKetuntasanBadge(report, student) {
     const info = getReportKetuntasanInfo(report, student);
@@ -451,7 +477,7 @@ function renderReports(el) {
       : `<span title="${info.targetLabel}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200">⏳ Belum Tuntas</span>`;
   }
 
-  function getPerkembangan(r, allReports) {
+  function getPerkembangan(r) {
     const data = getReportPerkembanganData(r, allReports, students);
     if (!data) return '-';
     if (data.singleReport) {
@@ -467,6 +493,63 @@ function renderReports(el) {
       </div>
     `;
   }
+
+  return `
+    <!-- Legend ketuntasan -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3 text-xs font-medium text-slate-500 no-print">
+      <div class="flex flex-wrap gap-3">
+        <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full bg-emerald-400"></span> Tuntas = Sudah mencapai/melewati target grade</span>
+        <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full bg-amber-400"></span> Belum Tuntas = Masih di bawah target grade</span>
+        <span class="flex items-center gap-1.5 text-slate-400 italic">* Arahkan kursor ke badge untuk melihat target</span>
+      </div>
+      <span class="text-slate-600 font-semibold">Menampilkan ${reports.length} laporan</span>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+      <div class="overflow-x-auto w-full">
+        <table class="w-full text-sm min-w-[750px]">
+          <thead class="bg-slate-50 border-b border-slate-100">
+            <tr>
+              <th class="text-left px-5 py-4 font-semibold text-slate-600">Tanggal</th>
+              <th class="text-left px-5 py-4 font-semibold text-slate-600">Siswa</th>
+              <th class="text-left px-5 py-4 font-semibold text-slate-600">Tipe</th>
+              <th class="text-left px-5 py-4 font-semibold text-slate-600">Detail</th>
+              <th class="text-left px-5 py-4 font-semibold text-slate-600">Status</th>
+              <th class="text-left px-5 py-4 font-semibold text-slate-600">Catatan</th>
+              <th class="text-left px-5 py-4 font-semibold text-slate-600">Perkembangan</th>
+              <th class="text-left px-5 py-4 font-semibold text-slate-600">Ketuntasan Target</th>
+            </tr>
+          </thead>
+          <tbody id="report-table-body" class="divide-y divide-slate-50">
+            ${reports.length ? reports.map(r => {
+              const student = students.find(s => s.__backendId === r.student_id);
+              const detail = r.report_type === 'iqro'
+                ? `Jilid ${r.iqro_jilid} Hal ${r.iqro_halaman}`
+                : `<span class="inline-flex items-center gap-1.5 cursor-pointer hover:text-emerald-700 hover:underline font-medium" onclick="openQuranViewer({ surah: '${(r.surat||'').replace(/'/g, "\\'")}', fromAyah: ${r.ayat_dari||1}, toAyah: ${r.ayat_sampai||1}, studentName: '${(student?.name||'').replace(/'/g, "\\'")}', reportType: '${r.report_type}' })" title="Klik untuk membuka teks ayat"><i data-lucide="book-open" class="w-3.5 h-3.5 text-slate-400 hover:text-emerald-600 no-print"></i> Juz ${r.juz} ${r.surat} (${r.ayat_dari}-${r.ayat_sampai})</span>`;
+              const statusInfo = getStatusBadgeStyle(r.status);
+              const ketuntasanBadge = getKetuntasanBadge(r, student);
+              return `<tr class="hover:bg-slate-50/50 transition">
+                <td class="px-5 py-3 whitespace-nowrap text-slate-500">${escapeHtml(r.tanggal||'-')}</td>
+                <td class="px-5 py-3 font-semibold text-slate-800 report-student-name-cell">${escapeHtml(student?.name||'-')} <span class="text-xs font-normal text-slate-400 block">${escapeHtml(student?.kelas||'')}</span></td>
+                <td class="px-5 py-3 capitalize"><span class="bg-slate-100 px-2 py-1 rounded text-xs text-slate-600 border border-slate-200">${escapeHtml(r.report_type)}</span></td>
+                <td class="px-5 py-3 text-slate-600">${detail}</td>
+                <td class="px-5 py-3"><span class="px-3 py-1 rounded-full text-xs font-bold ${statusInfo.badgeClass}">${statusInfo.label}</span></td>
+                <td class="px-5 py-3 text-slate-600 max-w-[200px] truncate cursor-pointer hover:text-slate-900 transition-all duration-200" onclick="toggleNoteExpansion(this)" title="Klik untuk memperluas/menciutkan">${escapeHtml(r.catatan)||'-'}</td>
+                <td class="px-5 py-3">${getPerkembangan(r)}</td>
+                <td class="px-5 py-3">${ketuntasanBadge}</td>
+              </tr>`;
+            }).join('') : '<tr><td colspan="8" class="px-5 py-12 text-center text-slate-400">Tidak ada laporan yang sesuai dengan filter.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderReports(el) {
+  const map = getGradeKelasMap();
+  const gradeList = Object.keys(map);
+  const classList = reportFilterGrade ? (map[reportFilterGrade] || []) : getAllClassesFlat();
 
   el.innerHTML = `
   <div class="fade-in max-w-7xl mx-auto">
@@ -498,11 +581,14 @@ function renderReports(el) {
     </div>
     
     <div class="bg-white p-4 md:p-5 rounded-2xl shadow-sm border border-slate-100 mb-6 no-print">
-      <h3 class="text-sm font-semibold text-slate-600 mb-3">Filter Laporan</h3>
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-semibold text-slate-600">Filter Laporan</h3>
+        ${hasActiveReportFilter() ? `<button type="button" onclick="resetReportFilters()" class="text-xs font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-1"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i> Reset Filter</button>` : ''}
+      </div>
       <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div>
            <label class="block text-xs font-semibold text-slate-500 mb-1">Cari Nama Siswa</label>
-           <input type="text" id="search-report-student" placeholder="Ketik nama siswa..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition" oninput="handleReportTableSearch(this.value)" value="${reportSearchQuery}">
+           <input type="text" id="search-report-student" placeholder="Ketik nama siswa..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition" oninput="handleReportTableSearch(this.value)" value="${escapeHtml(reportSearchQuery)}">
         </div>
         <div>
            <label class="block text-xs font-semibold text-slate-500 mb-1">Kategori</label>
@@ -529,62 +615,8 @@ function renderReports(el) {
       </div>
     </div>
 
-    <!-- Legend ketuntasan -->
-    <div class="flex flex-wrap gap-3 mb-3 text-xs font-medium text-slate-500 no-print">
-      <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full bg-emerald-400"></span> Tuntas = Sudah mencapai/melewati target grade</span>
-      <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full bg-amber-400"></span> Belum Tuntas = Masih di bawah target grade</span>
-      <span class="flex items-center gap-1.5 text-slate-400 italic">* Arahkan kursor ke badge untuk melihat target</span>
-    </div>
-
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-      <div class="overflow-x-auto w-full">
-        <table class="w-full text-sm min-w-[750px]">
-          <thead class="bg-slate-50 border-b border-slate-100">
-            <tr>
-              <th class="text-left px-5 py-4 font-semibold text-slate-600">Tanggal</th>
-              <th class="text-left px-5 py-4 font-semibold text-slate-600">Siswa</th>
-              <th class="text-left px-5 py-4 font-semibold text-slate-600">Tipe</th>
-              <th class="text-left px-5 py-4 font-semibold text-slate-600">Detail</th>
-              <th class="text-left px-5 py-4 font-semibold text-slate-600">Status</th>
-              <th class="text-left px-5 py-4 font-semibold text-slate-600">Catatan</th>
-              <th class="text-left px-5 py-4 font-semibold text-slate-600">Perkembangan</th>
-              <th class="text-left px-5 py-4 font-semibold text-slate-600">Ketuntasan Target</th>
-            </tr>
-          </thead>
-          <tbody id="report-table-body" class="divide-y divide-slate-50">
-            ${reports.length ? reports.sort((a,b)=>{
-              const dateDiff = new Date(b.tanggal || 0) - new Date(a.tanggal || 0);
-              if (dateDiff !== 0) return dateDiff;
-              return new Date(b.created_at || 0) - new Date(a.created_at || 0);
-            }).map(r => {
-              const student = students.find(s => s.__backendId === r.student_id);
-              const isQuranOrHafalan = r.report_type === 'quran' || r.report_type === 'hafalan';
-              let detail = r.report_type==='iqro'
-                ? `Jilid ${r.iqro_jilid} Hal ${r.iqro_halaman}` 
-                : `<span class="inline-flex items-center gap-1.5 cursor-pointer hover:text-emerald-700 hover:underline font-medium" onclick="openQuranViewer({ surah: '${(r.surat||'').replace(/'/g, "\\'")}', fromAyah: ${r.ayat_dari||1}, toAyah: ${r.ayat_sampai||1}, studentName: '${(student?.name||'').replace(/'/g, "\\'")}', reportType: '${r.report_type}' })" title="Klik untuk membuka teks ayat"><i data-lucide="book-open" class="w-3.5 h-3.5 text-slate-400 hover:text-emerald-600 no-print"></i> Juz ${r.juz} ${r.surat} (${r.ayat_dari}-${r.ayat_sampai})</span>`;
-              const statusInfo = getStatusBadgeStyle(r.status);
-              const displayStatus = statusInfo.label;
-              const color = statusInfo.badgeClass;
-              const ketuntasanBadge = getKetuntasanBadge(r, student);
-              return `<tr class="hover:bg-slate-50/50 transition">
-                <td class="px-5 py-3 whitespace-nowrap text-slate-500">${escapeHtml(r.tanggal||'-')}</td>
-                <td class="px-5 py-3 font-semibold text-slate-800 report-student-name-cell">${escapeHtml(student?.name||'-')} <span class="text-xs font-normal text-slate-400 block">${escapeHtml(student?.kelas||'')}</span></td>
-                <td class="px-5 py-3 capitalize"><span class="bg-slate-100 px-2 py-1 rounded text-xs text-slate-600 border border-slate-200">${escapeHtml(r.report_type)}</span></td>
-                <td class="px-5 py-3 text-slate-600">${detail}</td>
-                <td class="px-5 py-3"><span class="px-3 py-1 rounded-full text-xs font-bold ${color}">${displayStatus}</span></td>
-                <td class="px-5 py-3 text-slate-600 max-w-[200px] truncate cursor-pointer hover:text-slate-900 transition-all duration-200" onclick="toggleNoteExpansion(this)" title="Klik untuk memperluas/menciutkan">${escapeHtml(r.catatan)||'-'}</td>
-                <td class="px-5 py-3">${getPerkembangan(r, getReports())}</td>
-                <td class="px-5 py-3">${ketuntasanBadge}</td>
-              </tr>`;
-            }).join('') : '<tr><td colspan="8" class="px-5 py-12 text-center text-slate-400">Belum ada laporan dicatat.</td></tr>'}
-            <tr id="report-table-no-results" style="display: none;"><td colspan="8" class="px-5 py-12 text-center text-slate-400">Tidak ada nama siswa yang cocok.</td></tr>
-          </tbody>
-        </table>
-      </div>
+    <div id="report-content-area">
+      ${renderReportContentHtml()}
     </div>
   </div>`;
-  
-  if (reportSearchQuery) {
-    handleReportTableSearch(reportSearchQuery);
-  }
 }
