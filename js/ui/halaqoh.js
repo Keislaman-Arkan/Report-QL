@@ -183,12 +183,17 @@ function renderHalaqohContent(options = {}) {
     badgeEl.textContent = `${myHalaqohList.length} Kelompok`;
   }
 
-  // Update Tombol Cetak di Header
+  // Update Tombol Cetak & Export di Header
   if (printSlot) {
     printSlot.innerHTML = activeHalaqoh ? `
-      <button onclick="printHalaqohReport()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-md transition flex items-center justify-center gap-2 flex-1 md:flex-none">
-        <i data-lucide="printer" class="w-4 h-4"></i> Cetak Laporan Halaqoh
-      </button>
+      <div class="flex items-center gap-2 w-full md:w-auto">
+        <button onclick="exportHalaqohExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-md transition flex items-center justify-center gap-2 flex-1 md:flex-none">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Export Excel
+        </button>
+        <button onclick="printHalaqohReport()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-md transition flex items-center justify-center gap-2 flex-1 md:flex-none">
+          <i data-lucide="printer" class="w-4 h-4"></i> Cetak Laporan Halaqoh
+        </button>
+      </div>
     ` : '';
   }
 
@@ -995,6 +1000,94 @@ function printHalaqohReport() {
       renderHalaqohContent({ animateSwitch: false });
     }, 500);
   }
+}
+
+function exportHalaqohExcel() {
+  if (typeof XLSX === 'undefined') {
+    showToast('Library Excel belum termuat, periksa koneksi internet', 'error');
+    return;
+  }
+
+  const halaqohList = getHalaqohList();
+  const activeHalaqoh = halaqohList.find(h => h.id === selectedHalaqohId);
+  if (!activeHalaqoh) {
+    showToast('Pilih kelompok halaqoh terlebih dahulu', 'warning');
+    return;
+  }
+
+  const allStudents = getStudents();
+  const query = (halaqohSearchQuery || '').toLowerCase().trim();
+  const students = allStudents
+    .filter(s => (activeHalaqoh.student_ids || []).includes(s.__backendId))
+    .filter(s => {
+      if (!query) return true;
+      const nameLower = (s.name || '').toLowerCase();
+      const nisLower = (s.nis || '').toLowerCase();
+      const kelasLower = (s.kelas || s.grade || '').toLowerCase();
+      return nameLower.includes(query) || nisLower.includes(query) || kelasLower.includes(query);
+    })
+    .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+
+  if (!students.length) {
+    showToast('Tidak ada data siswa di halaqoh ini untuk diexport', 'warning');
+    return;
+  }
+
+  const halaqohReports = getReports();
+  const periodShort = getHalaqohPeriodShortLabel(halaqohPeriodFilter);
+
+  const aoa = [
+    ['LAPORAN CAPAIAN TERBARU HALAQOH AL-QUR\'AN'],
+    ['Nama Halaqoh', activeHalaqoh.name || '-', 'Guru Pengampu', activeHalaqoh.teacher_name || '-'],
+    ['Periode Laporan', getHalaqohPeriodLabel(halaqohPeriodFilter, halaqohDateInput), 'Tanggal Export', new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })],
+    ['Jumlah Siswa', students.length, 'Pencarian Aktif', halaqohSearchQuery || '-'],
+    [],
+    [
+      'No', 'NIS', 'Nama Siswa', 'Tingkat (Grade)', 'Kelas Asal',
+      'Bacaan Terakhir', 'Tanggal Bacaan', 'Status Bacaan',
+      'Hafalan Terakhir', 'Tanggal Hafalan', 'Status Hafalan',
+      `Perkembangan (${periodShort})`, 'Detail Perkembangan',
+      'Ketuntasan Bacaan', 'Ketuntasan Hafalan'
+    ]
+  ];
+
+  students.forEach((st, idx) => {
+    const m = computeStudentHalaqohProgress(st, halaqohReports, halaqohPeriodFilter, halaqohDateInput);
+    const detailPerkembangan = (m.perkembanganDetail || '-').replace(/&rarr;/g, '->');
+    aoa.push([
+      idx + 1,
+      st.nis || '-',
+      st.name || '-',
+      st.grade || '-',
+      st.kelas || '-',
+      m.bacaanText || '-',
+      m.bacaanDate || '-',
+      m.bacaanDate ? (m.bacaanStatus || '-') : '-',
+      m.hafalanText || '-',
+      m.hafalanDate || '-',
+      m.hafalanDate ? (m.hafalanStatus || '-') : '-',
+      m.perkembanganSummary || '-',
+      detailPerkembangan,
+      m.bacaanTuntas ? 'Tuntas Bacaan' : 'Belum Tuntas Bacaan',
+      m.hafalanTuntas ? 'Tuntas Hafalan' : 'Belum Tuntas Hafalan'
+    ]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [
+    { wch: 5 }, { wch: 14 }, { wch: 24 }, { wch: 15 }, { wch: 14 },
+    { wch: 26 }, { wch: 14 }, { wch: 15 },
+    { wch: 26 }, { wch: 14 }, { wch: 15 },
+    { wch: 20 }, { wch: 30 },
+    { wch: 18 }, { wch: 18 }
+  ];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Data Terbaru Halaqoh');
+
+  const safeHalaqohName = (activeHalaqoh.name || 'Halaqoh').replace(/[\\/:*?"<>|]/g, '-').trim();
+  XLSX.writeFile(wb, `Halaqoh-${safeHalaqohName}-${today().replace(/-/g, '')}.xlsx`);
+  showToast('Data terbaru Halaqoh berhasil diexport ke Excel', 'success');
 }
 
 // ============ MODALS: CREATE & EDIT HALAQOH ============
