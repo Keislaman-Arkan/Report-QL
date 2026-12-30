@@ -2,7 +2,15 @@ const dbUrl = window.SUPABASE_URL || localStorage.getItem('SUPABASE_URL') || '';
 const dbKey = window.SUPABASE_ANON_KEY || localStorage.getItem('SUPABASE_ANON_KEY') || '';
 let supabaseClient = null;
 if (dbUrl && dbKey && !dbUrl.includes('MASUKKAN_') && !dbKey.includes('MASUKKAN_')) {
-  supabaseClient = window.supabase.createClient(dbUrl, dbKey);
+  supabaseClient = window.supabase.createClient(dbUrl, dbKey, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+      storageKey: 'ql_supabase_auth_v1',
+      storage: window.localStorage
+    }
+  });
 }
 
 window.elementSdk = {

@@ -1,5 +1,7 @@
 // ============ RENDER ENGINE ============
 let isStudentLoginMode = false;
+let isExplicitLogout = false;
+let sessionKeepAliveTimer = null;
 
 function render() {
   const app = document.getElementById('app');
@@ -438,6 +440,7 @@ async function saveFirstTimeAdmin() {
 function loginAsVisitor() { currentUser = { name: 'Pengunjung', role: 'visitor', id: 'visitor' }; saveSession(); render(); }
 function showLoginError(msg) { const el = document.getElementById('login-error'); if (el) { el.textContent = msg; el.classList.remove('hidden'); } }
 async function handleLogout() {
+  isExplicitLogout = true;
   if (supabaseClient && currentUser && currentUser.role !== 'student' && currentUser.role !== 'visitor') {
     await supabaseClient.auth.signOut().catch(() => {});
   }
@@ -445,6 +448,7 @@ async function handleLogout() {
   currentPage = 'dashboard';
   isStudentLoginMode = false;
   render();
+  setTimeout(() => { isExplicitLogout = false; }, 1000);
 }
 
 // ============ MAIN LAYOUT & SIDEBAR ============
@@ -555,6 +559,43 @@ function renderPage(options = {}) {
 }
 
 // ============ INIT ============
+async function refreshAuthSessionIfNeeded() {
+  if (!supabaseClient || !supabaseClient.auth) return;
+  if (!currentUser || currentUser.role === 'student' || currentUser.role === 'visitor') return;
+  try {
+    const { data } = await supabaseClient.auth.getSession();
+    const session = data?.session;
+    if (!session) {
+      await supabaseClient.auth.refreshSession().catch(() => {});
+      return;
+    }
+    const expiresAtMs = (session.expires_at || 0) * 1000;
+    // Refresh proaktif jika sisa masa berlaku token < 15 menit
+    if (expiresAtMs && expiresAtMs - Date.now() < 15 * 60 * 1000) {
+      await supabaseClient.auth.refreshSession().catch(() => {});
+    }
+  } catch (e) {
+    // Abaikan error jaringan sementara agar user tidak ter-logout saat offline
+  }
+}
+
+function setupSessionKeepAlive() {
+  if (sessionKeepAliveTimer) clearInterval(sessionKeepAliveTimer);
+  sessionKeepAliveTimer = setInterval(refreshAuthSessionIfNeeded, 10 * 60 * 1000);
+
+  if (!window._qlVisibilityListenerAttached) {
+    window._qlVisibilityListenerAttached = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        refreshAuthSessionIfNeeded();
+      }
+    });
+    window.addEventListener('online', () => {
+      refreshAuthSessionIfNeeded();
+    });
+  }
+}
+
 async function initApp() {
   window.elementSdk.init({ defaultConfig, onConfigChange: async (cfg) => { document.body.style.fontFamily = `${cfg.font_family || defaultConfig.font_family}, sans-serif`; } });
   
@@ -567,8 +608,14 @@ async function initApp() {
   }
   
   if (supabaseClient && supabaseClient.auth) {
-    supabaseClient.auth.onAuthStateChange((event) => {
+    supabaseClient.auth.onAuthStateChange(async (event) => {
       if (event === 'SIGNED_OUT' && currentUser && currentUser.role !== 'student' && currentUser.role !== 'visitor') {
+        if (!isExplicitLogout) {
+          // Coba pulihkan sesi terlebih dahulu; jangan langsung logout jika hanya gangguan sementara
+          const { data } = await supabaseClient.auth.refreshSession().catch(() => ({ data: null }));
+          if (data?.session?.user) return;
+          if (!navigator.onLine) return;
+        }
         clearSession();
         currentPage = 'dashboard';
         isStudentLoginMode = false;
@@ -576,7 +623,12 @@ async function initApp() {
       }
     });
 
-    const { data: sessionData } = await supabaseClient.auth.getSession();
+    let { data: sessionData } = await supabaseClient.auth.getSession();
+    if (!sessionData?.session) {
+      const refreshed = await supabaseClient.auth.refreshSession().catch(() => ({ data: null }));
+      if (refreshed?.data?.session) sessionData = refreshed.data;
+    }
+
     const authUser = sessionData?.session?.user;
     if (authUser) {
       const profile = await resolveUserProfileFromAuth(authUser);
@@ -592,12 +644,10 @@ async function initApp() {
         saveSession();
       }
     } else {
-      // Pertahankan sesi lokal hanya untuk mode student dan visitor
-      const loaded = await validateAndLoadSession();
-      if (loaded && currentUser && currentUser.role !== 'student' && currentUser.role !== 'visitor') {
-        clearSession();
-      }
+      // Pertahankan sesi lokal untuk mode student, visitor, maupun fallback sementara
+      await validateAndLoadSession();
     }
+    setupSessionKeepAlive();
   } else {
     loadSession();
   }
