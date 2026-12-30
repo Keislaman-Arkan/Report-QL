@@ -175,9 +175,9 @@ function renderSettings(el) {
       </div>
     </div>
     ` : activeSettingsTab==='features' ? `
-    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 max-w-2xl">
-      <h3 class="font-bold text-slate-800 mb-4 flex items-center gap-2">
-        <i data-lucide="toggle-left" class="w-5 h-5 text-emerald-500"></i> Pengaturan Fitur Siswa
+    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 max-w-2xl space-y-4">
+      <h3 class="font-bold text-slate-800 mb-2 flex items-center gap-2">
+        <i data-lucide="toggle-left" class="w-5 h-5 text-emerald-500"></i> Pengaturan Fitur Aplikasi
       </h3>
       
       <div class="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-200">
@@ -187,6 +187,17 @@ function renderSettings(el) {
         </div>
         <label class="relative inline-flex items-center cursor-pointer">
           <input type="checkbox" id="allow-student-promote" class="sr-only peer" ${isStudentPromoteEnabled() ? 'checked' : ''} onchange="toggleStudentPromoteSetting(this.checked)">
+          <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+        </label>
+      </div>
+
+      <div class="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-200">
+        <div>
+          <h4 class="font-bold text-slate-800 text-sm">Aktifkan Raport untuk Guru</h4>
+          <p class="text-xs text-slate-500 mt-1 max-w-[280px] sm:max-w-md">Jika belum diaktifkan, Guru yang membuka menu Raport akan melihat pesan "Raport dalam pengembangan" (Admin tetap bisa mengakses untuk pengetesan).</p>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" id="allow-guru-raport" class="sr-only peer" ${isRaportGuruEnabled() ? 'checked' : ''} onchange="toggleRaportGuruSetting(this.checked)">
           <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
         </label>
       </div>
@@ -369,4 +380,20 @@ async function toggleStudentPromoteSetting(checked) {
     });
   }
   showToast(checked ? 'Fitur Naik Kelas diaktifkan' : 'Fitur Naik Kelas dinonaktifkan', 'success');
+}
+
+async function toggleRaportGuruSetting(checked) {
+  const existing = allData.find(x => x.type === 'setting' && x.subject === 'raport_guru_enabled');
+  if (existing) {
+    existing.data = { enabled: checked };
+    await window.dataSdk.update(existing);
+  } else {
+    await window.dataSdk.create({
+      type: 'setting',
+      subject: 'raport_guru_enabled',
+      data: { enabled: checked },
+      name:'',email:'',password:'',role:'',kelas:0,target_juz:0,iqro_jilid:0,iqro_halaman:0,juz:0,surat:'',ayat_dari:0,ayat_sampai:0,status:'',tanggal:'',student_id:'',report_type:'',nip:'',phone:'',address:'',specialization:'',setting_kelas:0,target_iqro_jilid:0,target_iqro_halaman:0,target_hafalan_juz:0,target_surat_awal:'',target_surat_akhir:'',target_ayat_awal:0,target_ayat_akhir:0,standar_ketuntasan:0
+    });
+  }
+  showToast(checked ? 'Fitur Raport untuk Guru diaktifkan' : 'Fitur Raport untuk Guru dinonaktifkan', 'success');
 }
