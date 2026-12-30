@@ -240,8 +240,10 @@ async function enrollBiometricFromModal() {
   btn.textContent = 'Memverifikasi...';
 
   try {
-    const authEmail = toAuthEmail(currentUser.email || currentUser.username || currentUser.name);
-    const { error } = await supabaseClient.auth.signInWithPassword({ email: authEmail, password });
+    const authIdentifier = currentUser.email || currentUser.username || currentUser.name;
+    const { error } = typeof window.signInWithSupabaseAuth === 'function'
+      ? await window.signInWithSupabaseAuth(authIdentifier, password)
+      : await supabaseClient.auth.signInWithPassword({ email: toAuthEmail(authIdentifier), password });
     if (error) {
       errEl.textContent = 'Password saat ini tidak sesuai.';
       errEl.classList.remove('hidden');
@@ -357,11 +359,10 @@ async function saveAccountPassword() {
       showToast('Kata sandi Anda berhasil diperbarui!', 'success');
     } else {
       if (wantsPasswordChange) {
-        const authEmail = toAuthEmail(currentUser.email || currentUser.username || currentUser.name);
-        const { error: verifyErr } = await supabaseClient.auth.signInWithPassword({
-          email: authEmail,
-          password: oldPwd
-        });
+        const authIdentifier = currentUser.email || currentUser.username || currentUser.name;
+        const { error: verifyErr } = typeof window.signInWithSupabaseAuth === 'function'
+          ? await window.signInWithSupabaseAuth(authIdentifier, oldPwd)
+          : await supabaseClient.auth.signInWithPassword({ email: toAuthEmail(authIdentifier), password: oldPwd });
         if (verifyErr) {
           errorEl.textContent = 'Kata sandi saat ini (lama) tidak sesuai';
           errorEl.classList.remove('hidden');

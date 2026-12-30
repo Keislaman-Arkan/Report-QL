@@ -187,6 +187,37 @@ function editGuruAccount(id) {
   </div>`;
 }
 
+async function resetGuruPasswordViaApi(guru, newPassword) {
+  if (!supabaseClient) {
+    return { ok: false, error: 'Koneksi Supabase belum terhubung.' };
+  }
+  const { data: sessionData } = await supabaseClient.auth.getSession();
+  const accessToken = sessionData?.session?.access_token;
+  if (!accessToken) {
+    return { ok: false, error: 'Sesi Supabase Auth tidak ditemukan. Silakan login ulang sebagai Admin.' };
+  }
+
+  const res = await fetch('/api/admin-reset-password', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`
+    },
+    body: JSON.stringify({
+      targetUserId: guru.__backendId,
+      targetAuthUserId: guru.user_id || null,
+      email: guru.email || null,
+      newPassword
+    })
+  });
+
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return { ok: false, error: payload.error || `Gagal reset password (HTTP ${res.status})` };
+  }
+  return { ok: true };
+}
+
 async function updateGuruAccount(id) {
   const guru = allData.find(d => d.__backendId === id);
   if (!guru) return;
@@ -194,6 +225,18 @@ async function updateGuruAccount(id) {
   const name = document.getElementById('ga-name').value.trim();
   const password = document.getElementById('ga-password').value;
   if (!name) { showToast('Nama wajib diisi', 'error'); return; }
+  if (password && password.length < 6) {
+    showToast('Kata sandi baru minimal 6 karakter', 'error');
+    return;
+  }
+
+  if (password) {
+    const authRes = await resetGuruPasswordViaApi(guru, password);
+    if (!authRes.ok) {
+      showToast(authRes.error, 'error');
+      return;
+    }
+  }
   
   guru.name = name;
   if (password) guru.password = password;
@@ -214,14 +257,14 @@ async function resetGuruPassword(id) {
     <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl fade-in">
       <div class="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center mb-4"><i data-lucide="key" class="w-6 h-6 text-amber-600"></i></div>
       <h3 class="font-bold text-lg text-slate-800 mb-1">Reset Password Paksa</h3>
-      <p class="text-sm text-slate-500 mb-5">Anda akan mereset sandi login untuk guru <strong>${guru.name}</strong>.</p>
+      <p class="text-sm text-slate-500 mb-5">Anda akan mereset sandi login untuk guru <strong>${escapeHtml(guru.name)}</strong>.</p>
       
       <div class="space-y-4">
-        <div><label class="block text-sm font-semibold text-slate-700 mb-1.5">Sandi Baru</label><input id="ga-new-password" type="password" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm" placeholder="Ketikkan sandi baru"></div>
+        <div><label class="block text-sm font-semibold text-slate-700 mb-1.5">Sandi Baru</label><input id="ga-new-password" type="password" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm" placeholder="Minimal 6 karakter"></div>
       </div>
       <div class="flex gap-3 mt-6">
         <button onclick="closeGuruAccountModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl text-sm font-semibold transition">Batal</button>
-        <button onclick="confirmResetPassword('${id}')" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white py-2.5 rounded-xl text-sm font-semibold shadow-md shadow-amber-200 transition">Ganti Sandi</button>
+        <button id="ga-reset-submit-btn" onclick="confirmResetPassword('${id}')" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white py-2.5 rounded-xl text-sm font-semibold shadow-md shadow-amber-200 transition">Ganti Sandi</button>
       </div>
     </div>
   </div>`;
@@ -234,11 +277,22 @@ async function confirmResetPassword(id) {
   
   const newPassword = document.getElementById('ga-new-password').value;
   if (!newPassword) { showToast('Mohon masukkan sandi baru', 'error'); return; }
+  if (newPassword.length < 6) { showToast('Sandi baru minimal 6 karakter', 'error'); return; }
+
+  const btn = document.getElementById('ga-reset-submit-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+
+  const authRes = await resetGuruPasswordViaApi(guru, newPassword);
+  if (!authRes.ok) {
+    showToast(authRes.error, 'error');
+    if (btn) { btn.disabled = false; btn.textContent = 'Ganti Sandi'; }
+    return;
+  }
   
   guru.password = newPassword;
   const r = await window.dataSdk.update(guru);
-  if (r.isOk) { showToast(`Sandi untuk ${guru.name} berhasil direset`); closeGuruAccountModal(); renderPage(); } 
-  else showToast('Gagal mereset sandi', 'error');
+  if (r.isOk) { showToast(`Sandi untuk ${guru.name} berhasil direset`, 'success'); closeGuruAccountModal(); renderPage(); } 
+  else showToast('Sandi Auth berhasil direset, namun gagal memperbarui cache tabel users', 'warning');
 }
 
 let pendingDeleteGuruId = null;
