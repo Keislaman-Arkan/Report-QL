@@ -121,7 +121,7 @@ function computeDefaultRaportData(student, cfg) {
       perkBacaanJenis = "Al-Qur'an";
       perkBacaanNilai1 = lastB.surat || `Juz ${lastB.juz || 1}`;
       perkBacaanLabel2 = 'Ayat';
-      perkBacaanNilai2 = `${lastB.ayat_dari || 1}-${lastB.ayat_sampai || 1}`;
+      perkBacaanNilai2 = String(lastB.ayat_sampai || lastB.ayat_dari || 1);
     }
   }
 
@@ -713,20 +713,20 @@ function buildSingleRaportA4Html(student, cfg, isLast) {
         <div class="rp-target-title">TARGET PEMBELAJARAN</div>
         <table class="rp-target-table">
           <tr>
-            <td style="width: 48%;">1. Siswa mampu membaca mulai dengan Iqro' Jilid</td>
-            <td class="c" style="width: 6%;"><strong>${t.iqroJilidAwal}</strong></td>
-            <td class="c" style="width: 9%;">halaman</td>
-            <td class="c" style="width: 6%;"><strong>${t.iqroHalAwal}</strong></td>
-            <td style="width: 15%;">sampai dengan Iqro'</td>
-            <td class="c" style="width: 5%;"><strong>${t.iqroJilidAkhir}</strong></td>
-            <td class="c" style="width: 7%;">hal</td>
-            <td class="c" style="width: 4%;"><strong>${t.iqroHalAkhir}</strong></td>
+            <td class="nw" style="width: 44%;">1. Siswa mampu membaca mulai dengan Iqro' Jilid</td>
+            <td class="c nw" style="width: 5%;"><strong>${t.iqroJilidAwal}</strong></td>
+            <td class="c nw" style="width: 9%;">halaman</td>
+            <td class="c nw" style="width: 5%;"><strong>${t.iqroHalAwal}</strong></td>
+            <td class="nw" style="width: 19%;">sampai dengan Iqro'</td>
+            <td class="c nw" style="width: 5%;"><strong>${t.iqroJilidAkhir}</strong></td>
+            <td class="c nw" style="width: 8%;">halaman</td>
+            <td class="c nw" style="width: 5%;"><strong>${t.iqroHalAkhir}</strong></td>
           </tr>
           <tr>
-            <td>2. Siswa mampu menghafal mulai dari surat</td>
-            <td colspan="3"><strong>${escapeHtml(t.suratAwal)}</strong></td>
-            <td>sampai dengan surat</td>
-            <td colspan="3"><strong>${escapeHtml(t.suratAkhir)}</strong></td>
+            <td class="nw">2. Siswa mampu menghafal mulai dari surat</td>
+            <td colspan="3" class="nw" style="padding-left: 8px;"><strong>${escapeHtml(t.suratAwal)}</strong></td>
+            <td class="nw">sampai dengan surat</td>
+            <td colspan="3" class="nw" style="padding-left: 8px;"><strong>${escapeHtml(t.suratAkhir)}</strong></td>
           </tr>
         </table>
       </div>
@@ -757,7 +757,7 @@ function buildSingleRaportA4Html(student, cfg, isLast) {
             <td class="c">${escapeHtml(rd.perkBacaanJenis)}</td>
             <td class="c"><strong>${escapeHtml(rd.perkBacaanNilai1)}</strong></td>
             <td class="c">${escapeHtml(rd.perkBacaanLabel2)}</td>
-            <td class="c"><strong>${escapeHtml(rd.perkBacaanNilai2)}</strong></td>
+            <td class="c"><strong>${escapeHtml((rd.perkBacaanJenis || '').toLowerCase().includes('qur') && String(rd.perkBacaanNilai2 || '').includes('-') ? String(rd.perkBacaanNilai2).split('-').pop().trim() : rd.perkBacaanNilai2)}</strong></td>
           </tr>
           <tr>
             <td>2. Tahfidzul Qur'an</td>
@@ -894,12 +894,11 @@ function openRaportPrintWindow(studentsList) {
         padding: 4mm 2mm;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
       }
       @media print {
         body { background: #fff; }
         .no-print { display: none !important; }
-        .raport-a4-page { width: 100%; min-height: 274mm; margin: 0; padding: 0; }
+        .raport-a4-page { width: 100%; min-height: auto; margin: 0; padding: 0; }
       }
       .rp-header { text-align: center; margin-bottom: 10px; }
       .rp-title { font-size: 12.5pt; font-weight: 800; letter-spacing: 0.2px; }
@@ -910,10 +909,11 @@ function openRaportPrintWindow(studentsList) {
       .rp-meta td.lbl { width: 12%; font-weight: 700; }
       .rp-meta td.col { width: 2%; font-weight: 700; }
       .rp-meta td.val { width: 36%; }
-      .rp-target { margin-bottom: 10px; font-size: 9.2pt; }
-      .rp-target-title { font-weight: 800; margin-bottom: 3px; }
+      .rp-target { margin-bottom: 10px; font-size: 8.8pt; }
+      .rp-target-title { font-weight: 800; margin-bottom: 3px; font-size: 9.2pt; }
       .rp-target-table { width: 100%; border-collapse: collapse; }
-      .rp-target-table td { padding: 2px 3px; }
+      .rp-target-table td { padding: 2px 2px; }
+      .rp-target-table td.nw { white-space: nowrap; }
       .rp-target-table td.c { text-align: center; }
       .rp-grid { width: 100%; border-collapse: collapse; font-size: 9.2pt; }
       .rp-grid th, .rp-grid td { border: 1px solid #0f172a; padding: 4px 6px; }
@@ -925,7 +925,7 @@ function openRaportPrintWindow(studentsList) {
       .rp-col-right { width: 55%; }
       .rp-col-left table, .rp-col-right table { height: 100%; }
       .rp-catatan-box { text-align: center; font-weight: 700; font-size: 9.5pt; padding: 14px 12px !important; line-height: 1.45; min-height: 54px; }
-      .rp-footer { margin-top: 12px; font-size: 9pt; }
+      .rp-footer { margin-top: 16px; font-size: 9pt; }
       .rp-date-place { width: 32%; margin-left: auto; text-align: center; margin-bottom: 8px; line-height: 1.35; }
       .rp-sigs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
       .rp-sig-box { border: 1px solid #0f172a; border-radius: 14px; height: 74px; padding: 8px 8px 6px 8px; display: flex; flex-direction: column; justify-content: flex-end; text-align: center; }
