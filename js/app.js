@@ -72,6 +72,7 @@ function renderLogin(app) {
             </button>
           </div>
           <button type="button" onclick="isStudentLoginMode=true;render()" class="w-full mt-3 border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium py-2.5 rounded-lg transition">Masuk sebagai Siswa</button>
+          <p class="text-xs text-slate-400 text-center mt-3">Lupa password? Hubungi Admin untuk reset kata sandi.</p>
         `}
         <p id="login-error" class="text-red-500 text-sm mt-3 hidden"></p>
       </div>
@@ -127,11 +128,19 @@ async function resolveUserProfileFromAuth(authUser, fallbackUsername = '') {
 }
 
 async function signInWithSupabaseAuth(usernameOrEmail, password) {
+  const tryLogin = async (email, pwd) => {
+    let res = await supabaseClient.auth.signInWithPassword({ email, password: pwd });
+    if (res.error && pwd && pwd.length < 6) {
+      res = await supabaseClient.auth.signInWithPassword({
+        email,
+        password: pwd.padEnd(6, '0')
+      });
+    }
+    return res;
+  };
+
   const primaryEmail = toAuthEmail(usernameOrEmail);
-  let authRes = await supabaseClient.auth.signInWithPassword({
-    email: primaryEmail,
-    password
-  });
+  let authRes = await tryLogin(primaryEmail, password);
 
   if (authRes.error && !String(usernameOrEmail).includes('@')) {
     const cleanInput = String(usernameOrEmail).replace(/["\\]/g, '').trim();
@@ -145,16 +154,14 @@ async function signInWithSupabaseAuth(usernameOrEmail, password) {
     if (candidate && candidate.email) {
       const altEmail = toAuthEmail(candidate.email);
       if (altEmail && altEmail !== primaryEmail) {
-        authRes = await supabaseClient.auth.signInWithPassword({
-          email: altEmail,
-          password
-        });
+        authRes = await tryLogin(altEmail, password);
       }
     }
   }
 
   return authRes;
 }
+window.signInWithSupabaseAuth = signInWithSupabaseAuth;
 
 async function handleBiometricLogin() {
   const bioBtn = document.getElementById('biometric-login-btn');
