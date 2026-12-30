@@ -77,6 +77,18 @@ async function verifyPassword(plainText, storedHash) {
 }
 window.verifyPassword = verifyPassword;
 
+/**
+ * Konversi username ke format email internal untuk Supabase Auth
+ */
+function toAuthEmail(usernameOrEmail) {
+  const raw = String(usernameOrEmail || '').trim().toLowerCase();
+  if (!raw) return '';
+  if (raw.includes('@')) return raw;
+  const clean = raw.replace(/[^a-z0-9._-]/g, '');
+  return `${clean || 'user'}@quranlearning.local`;
+}
+window.toAuthEmail = toAuthEmail;
+
 
 const quranData = {
   1: [{name:'Al-Fatihah',ayat:7},{name:'Al-Baqarah',ayat:286}], 
