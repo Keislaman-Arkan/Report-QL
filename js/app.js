@@ -465,6 +465,7 @@ function renderMain(app) {
     { id: 'report-history', icon: 'history', label: 'Riwayat Laporan' },
     { id: 'reports', icon: 'file-text', label: 'Rekap Laporan' },
     { id: 'statistics', icon: 'bar-chart-2', label: 'Statistik' },
+    { id: 'raport', icon: 'award', label: 'Raport' },
   ];
   if (isAdmin) {
     menuItems.push({ id: 'settings', icon: 'settings', label: 'Pengaturan' });
@@ -550,6 +551,7 @@ function renderPage(options = {}) {
     case 'report-history': renderReportHistory(main); break;
     case 'reports': renderReports(main); break;
     case 'statistics': renderStatistics(main); break;
+    case 'raport': renderRaport(main); break;
     case 'settings': renderSettings(main); break;
     case 'user-management': renderUserManagement(main); break;
     case 'guru-account': renderGuruAccount(main); break;

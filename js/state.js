@@ -352,6 +352,11 @@ function isStudentPromoteEnabled() {
   return s ? !!s.data?.enabled : false;
 }
 
+function isRaportGuruEnabled() {
+  const s = allData.find(x => x.type === 'setting' && x.subject === 'raport_guru_enabled');
+  return s ? !!s.data?.enabled : false;
+}
+
 // --- Halaqoh Helpers ---
 function getHalaqohList() {
   const setting = allData.find(x => x.type === 'setting' && x.subject === 'halaqoh_list');
