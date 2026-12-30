@@ -900,7 +900,7 @@ function openRaportPrintWindow(studentsList) {
         .no-print { display: none !important; }
         .raport-a4-page { width: 100%; min-height: auto; margin: 0; padding: 0; }
       }
-      .rp-header { text-align: center; margin-bottom: 10px; }
+      .rp-header { text-align: center; margin-bottom: 24px; }
       .rp-title { font-size: 12.5pt; font-weight: 800; letter-spacing: 0.2px; }
       .rp-school { font-size: 11.5pt; font-weight: 800; margin-top: 2px; }
       .rp-year { font-size: 11pt; font-weight: 800; margin-top: 2px; }
