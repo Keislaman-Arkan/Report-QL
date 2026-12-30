@@ -29,30 +29,195 @@ function renderLogin(app) {
         ${isStudentLoginMode ? `
           <div class="mb-4">
             <label class="block text-sm font-medium text-slate-700 mb-1">NIS / Nama Siswa</label>
-            <input id="login-user" type="text" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Masukkan NIS atau Nama Anda">
+            <input id="login-user" type="text" onkeydown="if(event.key==='Enter') handleLogin()" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Masukkan NIS atau Nama Anda">
           </div>
           <div class="mb-6">
             <label class="block text-sm font-medium text-slate-700 mb-1">Kata Sandi</label>
-            <input id="login-pass" type="password" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Masukkan Kata Sandi">
+            <input id="login-pass" type="password" onkeydown="if(event.key==='Enter') handleLogin()" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Masukkan Kata Sandi">
           </div>
-          <button onclick="handleLogin()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-lg transition">Masuk sebagai Siswa</button>
-          <button onclick="isStudentLoginMode=false;render()" class="w-full mt-3 border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium py-2.5 rounded-lg transition">Masuk sebagai Guru / Admin</button>
+          <button id="login-submit-btn" onclick="handleLogin()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-lg transition">Masuk sebagai Siswa</button>
+          <button type="button" onclick="isStudentLoginMode=false;render()" class="w-full mt-3 border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium py-2.5 rounded-lg transition">Masuk sebagai Guru / Admin</button>
         ` : `
           <div class="mb-4">
             <label class="block text-sm font-medium text-slate-700 mb-1">Username / Email</label>
-            <input id="login-user" type="text" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Masukkan username">
+            <input id="login-user" type="text" autocomplete="username" onkeydown="if(event.key==='Enter') handleLogin()" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Masukkan username">
           </div>
           <div class="mb-6">
             <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
-            <input id="login-pass" type="password" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Masukkan password">
+            <input id="login-pass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter') handleLogin()" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Masukkan password">
           </div>
-          <button onclick="handleLogin()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-lg transition">Masuk</button>
-          <button onclick="isStudentLoginMode=true;render()" class="w-full mt-3 border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium py-2.5 rounded-lg transition">Masuk sebagai Siswa</button>
+          <div class="flex items-stretch gap-2.5">
+            <button id="login-submit-btn" onclick="handleLogin()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-lg transition">Masuk</button>
+            <button id="biometric-login-btn" type="button" onclick="handleBiometricLogin()" title="Login Cepat Biometrik (Sidik Jari / Face ID)" aria-label="Login Cepat Biometrik (Sidik Jari / Face ID)" class="w-[72px] shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition flex items-center justify-center gap-1.5">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5" aria-hidden="true">
+                <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+                <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+                <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+                <path d="M2 12a10 10 0 0 1 18-6"/>
+                <path d="M2 16h.01"/>
+                <path d="M21.8 16c.2-2 .131-5.354 0-6"/>
+                <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+                <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+                <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+              </svg>
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5" aria-hidden="true">
+                <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+                <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+                <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+                <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+                <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
+                <path d="M9 9h.01"/>
+                <path d="M15 9h.01"/>
+              </svg>
+            </button>
+          </div>
+          <button type="button" onclick="isStudentLoginMode=true;render()" class="w-full mt-3 border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium py-2.5 rounded-lg transition">Masuk sebagai Siswa</button>
         `}
         <p id="login-error" class="text-red-500 text-sm mt-3 hidden"></p>
       </div>
     </div>
   </div>`;
+}
+
+async function resolveUserProfileFromAuth(authUser, fallbackUsername = '') {
+  if (!supabaseClient || !authUser) return null;
+
+  let profile = null;
+  const byUid = await supabaseClient
+    .from('users')
+    .select('id, name, email, role, user_id')
+    .eq('user_id', authUser.id)
+    .maybeSingle();
+
+  if (!byUid.error && byUid.data) {
+    profile = byUid.data;
+  } else {
+    const emailCandidates = [authUser.email, fallbackUsername].filter(Boolean);
+    if (emailCandidates.length > 0) {
+      const cleanEmail = String(authUser.email || '').replace(/["\\]/g, '').trim();
+      const localPart = cleanEmail.includes('@') ? cleanEmail.split('@')[0] : cleanEmail;
+      const filters = [];
+      if (cleanEmail) filters.push(`email.ilike."${cleanEmail}"`);
+      if (localPart) {
+        filters.push(`email.ilike."${localPart}"`);
+        filters.push(`name.ilike."${localPart}"`);
+      }
+      if (fallbackUsername) {
+        const cleanFb = String(fallbackUsername).replace(/["\\]/g, '').trim();
+        if (cleanFb) {
+          filters.push(`email.ilike."${cleanFb}"`);
+          filters.push(`name.ilike."${cleanFb}"`);
+        }
+      }
+      const { data: list } = await supabaseClient
+        .from('users')
+        .select('id, name, email, role, user_id')
+        .or(filters.join(','))
+        .limit(1);
+      if (list && list.length > 0) {
+        profile = list[0];
+        if (!profile.user_id) {
+          await supabaseClient.from('users').update({ user_id: authUser.id }).eq('id', profile.id);
+        }
+      }
+    }
+  }
+
+  return profile;
+}
+
+async function signInWithSupabaseAuth(usernameOrEmail, password) {
+  const primaryEmail = toAuthEmail(usernameOrEmail);
+  let authRes = await supabaseClient.auth.signInWithPassword({
+    email: primaryEmail,
+    password
+  });
+
+  if (authRes.error && !String(usernameOrEmail).includes('@')) {
+    const cleanInput = String(usernameOrEmail).replace(/["\\]/g, '').trim();
+    const { data: candidate } = await supabaseClient
+      .from('users')
+      .select('email')
+      .or(`name.ilike."${cleanInput}",email.ilike."${cleanInput}"`)
+      .limit(1)
+      .maybeSingle();
+
+    if (candidate && candidate.email) {
+      const altEmail = toAuthEmail(candidate.email);
+      if (altEmail && altEmail !== primaryEmail) {
+        authRes = await supabaseClient.auth.signInWithPassword({
+          email: altEmail,
+          password
+        });
+      }
+    }
+  }
+
+  return authRes;
+}
+
+async function handleBiometricLogin() {
+  const bioBtn = document.getElementById('biometric-login-btn');
+  const errEl = document.getElementById('login-error');
+  if (errEl) errEl.classList.add('hidden');
+
+  if (!window.BiometricAuth) {
+    showLoginError('Modul biometrik belum termuat.');
+    return;
+  }
+
+  const typedUser = document.getElementById('login-user')?.value.trim() || '';
+  if (!window.BiometricAuth.isEnrolled()) {
+    showLoginError('Login biometrik belum aktif di perangkat ini. Silakan login manual terlebih dahulu, lalu aktifkan di Pengaturan Akun.');
+    return;
+  }
+
+  const originalHtml = bioBtn ? bioBtn.innerHTML : '';
+  if (bioBtn) {
+    bioBtn.disabled = true;
+    bioBtn.innerHTML = '<svg class="w-5 h-5 animate-spin text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>';
+  }
+
+  try {
+    if (!supabaseClient) {
+      showLoginError('Koneksi database belum terhubung');
+      return;
+    }
+
+    const creds = await window.BiometricAuth.authenticate(typedUser || undefined);
+    const { data, error } = await signInWithSupabaseAuth(creds.username, creds.password);
+
+    if (error || !data?.user) {
+      showLoginError('Kredensial biometrik tidak valid atau password telah diubah. Silakan login manual.');
+      return;
+    }
+
+    const profile = await resolveUserProfileFromAuth(data.user, creds.username);
+    if (!profile) {
+      await supabaseClient.auth.signOut().catch(() => {});
+      showLoginError('Profil pengguna tidak ditemukan di database.');
+      return;
+    }
+
+    currentUser = {
+      name: profile.name,
+      role: profile.role,
+      id: profile.id,
+      email: profile.email || data.user.email,
+      username: creds.username,
+      user_id: data.user.id
+    };
+    saveSession();
+    await window.dataSdk.fetchAll();
+    render();
+  } catch (err) {
+    showLoginError(err?.message || 'Gagal melakukan login biometrik.');
+  } finally {
+    if (bioBtn && document.body.contains(bioBtn)) {
+      bioBtn.disabled = false;
+      bioBtn.innerHTML = originalHtml;
+    }
+  }
 }
 
 
@@ -65,7 +230,7 @@ async function handleLogin() {
   const user = userRaw.replace(/["\\]/g, '').trim();
   if (!user) { showLoginError('Karakter tidak valid pada NIS / Username'); return; }
   
-  const submitBtn = document.querySelector('#login-form button');
+  const submitBtn = document.getElementById('login-submit-btn') || document.querySelector('#login-form button');
   if (submitBtn) {
     submitBtn.disabled = true;
     submitBtn.innerHTML = '<span class="inline-flex items-center gap-2">Memverifikasi...</span>';
@@ -125,55 +290,38 @@ async function handleLogin() {
       return;
     }
 
-    // Login Guru / Admin
-    const { data: users, error } = await supabaseClient
-      .from('users')
-      .select('*')
-      .or(`name.eq."${user}",email.eq."${user}"`);
+    // Login Guru / Admin menggunakan Supabase Auth
+    const authRes = await signInWithSupabaseAuth(user, pass);
 
-    if (error) {
-      console.error("Login error:", error);
-      showLoginError('Terjadi kesalahan saat memeriksa akun');
+    if (!authRes.error && authRes.data?.user) {
+      const profile = await resolveUserProfileFromAuth(authRes.data.user, user);
+      if (!profile) {
+        await supabaseClient.auth.signOut().catch(() => {});
+        showLoginError('Akun Auth valid tetapi profil tidak ditemukan di tabel users.');
+        return;
+      }
+
+      currentUser = {
+        name: profile.name,
+        role: profile.role,
+        id: profile.id,
+        email: profile.email || authRes.data.user.email,
+        username: user,
+        user_id: authRes.data.user.id
+      };
+      saveSession();
+      await window.dataSdk.fetchAll();
+      render();
       return;
     }
 
-    let matchedUser = null;
-    if (users && users.length > 0) {
-      for (const u of users) {
-        const isMatch = await verifyPassword(pass, u.password);
-        if (isMatch) {
-          matchedUser = u;
-          // Upgrade otomatis password lama ke hash aman
-          if (u.password && !u.password.startsWith('sha256:')) {
-            const newHash = await hashPassword(pass);
-            await supabaseClient.from('users').update({ password: newHash }).eq('id', u.id);
-          }
-          break;
-        }
-      }
-    }
-
     // Perlindungan instalasi baru: Jika database belum memiliki Admin sama sekali
-    if (!matchedUser && user === 'admin' && pass === 'admin123') {
+    if (user === 'admin' && pass === 'admin123') {
       const { data: anyAdmin } = await supabaseClient.from('users').select('id').eq('role', 'admin').limit(1);
       if (!anyAdmin || anyAdmin.length === 0) {
         showFirstTimeAdminSetupModal();
         return;
       }
-    }
-
-    if (matchedUser) {
-      currentUser = {
-        name: matchedUser.name,
-        role: matchedUser.role,
-        id: matchedUser.id,
-        email: matchedUser.email
-      };
-      saveSession();
-      // Muat data aplikasi setelah otentikasi berhasil
-      await window.dataSdk.fetchAll();
-      render();
-      return;
     }
 
     showLoginError('Username / Email atau password salah');
@@ -242,12 +390,26 @@ async function saveFirstTimeAdmin() {
     return;
   }
 
+  const adminEmail = 'admin@quranlearning.local';
+  const { data: authData, error: authErr } = await supabaseClient.auth.signUp({
+    email: adminEmail,
+    password: pass,
+    options: { data: { name: 'Admin', role: 'admin' } }
+  });
+
+  if (authErr) {
+    errEl.textContent = 'Gagal mendaftarkan Admin di Supabase Auth: ' + authErr.message;
+    errEl.classList.remove('hidden');
+    return;
+  }
+
   const hashed = await hashPassword(pass);
   const { data, error } = await supabaseClient.from('users').insert([{
     name: 'Admin',
-    email: 'admin@quranlearning.local',
+    email: adminEmail,
     password: hashed,
     role: 'admin',
+    user_id: authData?.user?.id || null,
     specialization: 'Administrator Sistem'
   }]).select().single();
 
@@ -257,7 +419,7 @@ async function saveFirstTimeAdmin() {
     return;
   }
 
-  currentUser = { name: data.name, role: data.role, id: data.id, email: data.email };
+  currentUser = { name: data.name, role: data.role, id: data.id, email: data.email, username: 'admin', user_id: authData?.user?.id || null };
   saveSession();
   document.getElementById('first-admin-modal').remove();
   showToast('Akun Administrator berhasil dibuat!', 'success');
@@ -267,8 +429,16 @@ async function saveFirstTimeAdmin() {
 
 
 function loginAsVisitor() { currentUser = { name: 'Pengunjung', role: 'visitor', id: 'visitor' }; saveSession(); render(); }
-function showLoginError(msg) { const el = document.getElementById('login-error'); el.textContent = msg; el.classList.remove('hidden'); }
-function handleLogout() { clearSession(); currentPage = 'dashboard'; isStudentLoginMode = false; render(); }
+function showLoginError(msg) { const el = document.getElementById('login-error'); if (el) { el.textContent = msg; el.classList.remove('hidden'); } }
+async function handleLogout() {
+  if (supabaseClient && currentUser && currentUser.role !== 'student' && currentUser.role !== 'visitor') {
+    await supabaseClient.auth.signOut().catch(() => {});
+  }
+  clearSession();
+  currentPage = 'dashboard';
+  isStudentLoginMode = false;
+  render();
+}
 
 // ============ MAIN LAYOUT & SIDEBAR ============
 function renderMain(app) {
@@ -328,8 +498,11 @@ function renderMain(app) {
         </button>
       `).join('')}
     </nav>
-    <div class="p-4 border-t border-emerald-700">
-      <button onclick="handleLogout()" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left text-sm text-emerald-200 hover:text-white hover:bg-white/10 transition">
+    <div class="p-4 border-t border-emerald-700 space-y-1">
+      <button onclick="showAccountPasswordModal()" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-left text-sm text-emerald-100 hover:text-white hover:bg-white/10 transition">
+        <i data-lucide="user-cog" class="w-4 h-4"></i> Pengaturan Akun
+      </button>
+      <button onclick="handleLogout()" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-left text-sm text-emerald-200 hover:text-white hover:bg-white/10 transition">
         <i data-lucide="log-out" class="w-4 h-4"></i> Logout
       </button>
     </div>
@@ -386,6 +559,42 @@ async function initApp() {
     return;
   }
   
+  if (supabaseClient && supabaseClient.auth) {
+    supabaseClient.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT' && currentUser && currentUser.role !== 'student' && currentUser.role !== 'visitor') {
+        clearSession();
+        currentPage = 'dashboard';
+        isStudentLoginMode = false;
+        render();
+      }
+    });
+
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const authUser = sessionData?.session?.user;
+    if (authUser) {
+      const profile = await resolveUserProfileFromAuth(authUser);
+      if (profile) {
+        currentUser = {
+          name: profile.name,
+          role: profile.role,
+          id: profile.id,
+          email: profile.email || authUser.email,
+          username: profile.email || authUser.email,
+          user_id: authUser.id
+        };
+        saveSession();
+      }
+    } else {
+      // Pertahankan sesi lokal hanya untuk mode student dan visitor
+      const loaded = await validateAndLoadSession();
+      if (loaded && currentUser && currentUser.role !== 'student' && currentUser.role !== 'visitor') {
+        clearSession();
+      }
+    }
+  } else {
+    loadSession();
+  }
+
   await window.dataSdk.init({ 
     onDataChanged(data) { 
       allData = data; 
@@ -399,7 +608,7 @@ async function initApp() {
       if(window.lucide) lucide.createIcons(); 
     } 
   });
-  loadSession(); render();
+  render();
 }
 initApp();
 
