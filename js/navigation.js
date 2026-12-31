@@ -48,7 +48,8 @@ function updateSidebarActiveState() {
 
 
 /**
- * Validasi sesi terhadap database Supabase untuk mencegah Role Spoofing di localStorage
+ * Validasi sesi lokal khusus mode student & visitor.
+ * Role staff (guru/admin) WAJIB memiliki sesi Supabase Auth aktif (bukan dari localStorage).
  */
 async function validateAndLoadSession() {
   const s = localStorage.getItem('ikasi_session_v2');
@@ -62,40 +63,35 @@ async function validateAndLoadSession() {
       clearSession();
       return false;
     }
-    
+
+    if (parsed.role === 'visitor') {
+      currentUser = { name: 'Pengunjung', role: 'visitor', id: 'visitor' };
+      return true;
+    }
+
+    if (parsed.role !== 'student') {
+      // Tolak session staff/admin dari localStorage tanpa Supabase Auth JWT
+      clearSession();
+      return false;
+    }
+
     if (!supabaseClient) {
       currentUser = parsed;
       return true;
     }
-    
-    if (parsed.role === 'student') {
-      const { data, error } = await supabaseClient
-        .from('students')
-        .select('id, name, grade, kelas, nis')
-        .eq('id', parsed.id)
-        .maybeSingle();
-      if (error || !data) {
-        clearSession();
-        return false;
-      }
-      currentUser = { name: data.name, role: 'student', id: data.id, kelas: data.kelas, grade: data.grade };
-      saveSession();
-      return true;
-    } else {
-      const { data, error } = await supabaseClient
-        .from('users')
-        .select('id, name, email, role')
-        .eq('id', parsed.id)
-        .maybeSingle();
-      if (error || !data) {
-        clearSession();
-        return false;
-      }
-      // Penting: Role selalu diambil dari database resmi untuk mencegah manipulasi localStorage
-      currentUser = { name: data.name, role: data.role, id: data.id, email: data.email };
-      saveSession();
-      return true;
+
+    const { data, error } = await supabaseClient
+      .from('students')
+      .select('id, name, grade, kelas, nis')
+      .eq('id', parsed.id)
+      .maybeSingle();
+    if (error || !data) {
+      clearSession();
+      return false;
     }
+    currentUser = { name: data.name, role: 'student', id: data.id, kelas: data.kelas, grade: data.grade };
+    saveSession();
+    return true;
   } catch (e) {
     clearSession();
     return false;

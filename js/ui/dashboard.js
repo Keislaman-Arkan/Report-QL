@@ -117,9 +117,9 @@ function renderDashboard(el) {
         const bHafalan = ks.length - stMetrics.tuntasHafalan;
         
         return `
-        <div class="card-hover bg-white rounded-2xl p-5 shadow-sm border border-slate-100 cursor-pointer" onclick="reportFilterGrade='${gradeName}';reportFilterClass='';navigate('reports')">
+        <div class="card-hover bg-white rounded-2xl p-5 shadow-sm border border-slate-100 cursor-pointer" data-grade="${escapeHtml(gradeName)}" onclick="reportFilterGrade=this.dataset.grade;reportFilterClass='';navigate('reports')">
           <div class="flex justify-between items-center mb-5">
-            <h4 class="font-bold text-slate-700 text-base">${gradeName}</h4>
+            <h4 class="font-bold text-slate-700 text-base">${escapeHtml(gradeName)}</h4>
             <span class="text-xs bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md font-semibold">${ks.length} Siswa</span>
           </div>
           
@@ -127,7 +127,7 @@ function renderDashboard(el) {
             <!-- Bacaan Mini Donut -->
             <div class="chart-tooltip-wrap flex flex-col items-center" tabindex="0" onclick="event.stopPropagation()">
               <div class="chart-tooltip">
-                <div class="font-bold text-emerald-400 mb-1">📖 Bacaan — ${gradeName}</div>
+                <div class="font-bold text-emerald-400 mb-1">📖 Bacaan — ${escapeHtml(gradeName)}</div>
                 <div>✅ Tuntas: <strong>${stMetrics.tuntasBacaan}</strong> siswa</div>
                 <div>⏳ Belum Tuntas: <strong>${bBacaan}</strong> siswa</div>
                 <div class="text-slate-400 mt-1 text-[11px]">Total: ${ks.length} siswa (${stMetrics.evaluatedBacaan} sudah dinilai)</div>
@@ -144,7 +144,7 @@ function renderDashboard(el) {
             <!-- Hafalan Mini Donut -->
             <div class="chart-tooltip-wrap flex flex-col items-center" tabindex="0" onclick="event.stopPropagation()">
               <div class="chart-tooltip">
-                <div class="font-bold text-purple-400 mb-1">📚 Hafalan — ${gradeName}</div>
+                <div class="font-bold text-purple-400 mb-1">📚 Hafalan — ${escapeHtml(gradeName)}</div>
                 <div>✅ Tuntas: <strong>${stMetrics.tuntasHafalan}</strong> siswa</div>
                 <div>⏳ Belum Tuntas: <strong>${bHafalan}</strong> siswa</div>
                 <div class="text-slate-400 mt-1 text-[11px]">Total: ${ks.length} siswa (${stMetrics.evaluatedHafalan} sudah dinilai)</div>
@@ -405,9 +405,9 @@ function renderStudentDashboard(el) {
 
           <!-- Quick button to open Quran popup directly -->
           <div class="pt-4 mt-4 border-t border-slate-100">
-            <button type="button" onclick="openQuranViewer({ surah: '${latestHafalanSurat.replace(/'/g, "\\'")}', fromAyah: ${latestHafalanFrom}, toAyah: ${latestHafalanTo}, studentName: '${student.name.replace(/'/g, "\\'")}', reportType: 'hafalan' })" class="w-full bg-purple-50 hover:bg-purple-100 active:bg-purple-200 text-purple-700 border border-purple-200 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition shadow-xs">
+            <button type="button" data-surah="${escapeHtml(latestHafalanSurat)}" data-from="${parseInt(latestHafalanFrom)||1}" data-to="${parseInt(latestHafalanTo)||1}" data-student="${escapeHtml(student.name)}" onclick="openQuranViewer({ surah: this.dataset.surah, fromAyah: Number(this.dataset.from), toAyah: Number(this.dataset.to), studentName: this.dataset.student, reportType: 'hafalan' })" class="w-full bg-purple-50 hover:bg-purple-100 active:bg-purple-200 text-purple-700 border border-purple-200 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition shadow-xs">
               <i data-lucide="book-open" class="w-4 h-4 text-purple-600"></i>
-              <span>Buka Al-Qur'an Hafalan Terakhir (${latestHafalanSurat}) 🎧</span>
+              <span>Buka Al-Qur'an Hafalan Terakhir (${escapeHtml(latestHafalanSurat)}) 🎧</span>
             </button>
           </div>
         </div>
@@ -470,7 +470,7 @@ function renderStudentDashboard(el) {
 
           <!-- Tombol Buka Pop-up -->
           <div class="sm:col-span-12 lg:col-span-3">
-            <button type="button" onclick="openStudentQuranFromDashboard('${student.name.replace(/'/g, "\\'")}')" class="w-full py-2.5 sm:py-2.5 px-4 bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 shadow-sm">
+            <button type="button" data-student="${escapeHtml(student.name)}" onclick="openStudentQuranFromDashboard(this.dataset.student)" class="w-full py-2.5 sm:py-2.5 px-4 bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 shadow-sm">
               <i data-lucide="book-open" class="w-4 h-4"></i>
               <span>Buka Teks & Audio</span>
             </button>
@@ -510,25 +510,24 @@ function renderStudentDashboard(el) {
                 const isIqro = r.report_type === 'iqro';
                 const isHafalan = r.report_type === 'hafalan';
                 const typeLabel = isIqro ? '📖 Bacaan' : r.report_type === 'quran' ? '📖 Bacaan' : '📚 Hafalan';
-                const safeSurat = (r.surat || '').replace(/'/g, "\\'");
                 const fromAy = parseInt(r.ayat_dari) || 1;
                 const toAy = parseInt(r.ayat_sampai) || fromAy;
 
                 const detailContent = isIqro 
-                  ? `Jilid ${r.iqro_jilid} Halaman ${r.iqro_halaman}`
+                  ? `Jilid ${parseInt(r.iqro_jilid) || 0} Halaman ${parseInt(r.iqro_halaman) || 0}`
                   : `
-                    <button type="button" onclick="openQuranViewer({ surah: '${safeSurat}', fromAyah: ${fromAy}, toAyah: ${toAy}, studentName: '${student.name.replace(/'/g, "\\'")}', reportType: '${r.report_type}' })" class="text-left font-semibold ${isHafalan ? 'text-purple-700 hover:text-purple-900' : 'text-blue-700 hover:text-blue-900'} hover:underline inline-flex items-center gap-1.5 transition" title="Buka dan dengarkan di Al-Qur'an">
+                    <button type="button" data-surah="${escapeHtml(r.surat || '')}" data-from="${fromAy}" data-to="${toAy}" data-student="${escapeHtml(student.name)}" data-type="${escapeHtml(r.report_type)}" onclick="openQuranViewer({ surah: this.dataset.surah, fromAyah: Number(this.dataset.from), toAyah: Number(this.dataset.to), studentName: this.dataset.student, reportType: this.dataset.type })" class="text-left font-semibold ${isHafalan ? 'text-purple-700 hover:text-purple-900' : 'text-blue-700 hover:text-blue-900'} hover:underline inline-flex items-center gap-1.5 transition" title="Buka dan dengarkan di Al-Qur'an">
                       <i data-lucide="book-open" class="w-3.5 h-3.5 ${isHafalan ? 'text-purple-500' : 'text-blue-500'}"></i>
-                      <span>${r.surat} Ayat ${r.ayat_dari}-${r.ayat_sampai}</span>
+                      <span>${escapeHtml(r.surat || '')} Ayat ${fromAy}-${toAy}</span>
                     </button>
                   `;
 
                 return `
                   <tr class="hover:bg-slate-50/50 transition">
-                    <td class="px-5 py-4 text-slate-500 whitespace-nowrap">${r.tanggal}</td>
+                    <td class="px-5 py-4 text-slate-500 whitespace-nowrap">${escapeHtml(r.tanggal || '-')}</td>
                     <td class="px-5 py-4 whitespace-nowrap"><span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-xs border border-slate-200 font-semibold">${typeLabel}</span></td>
                     <td class="px-5 py-4 font-semibold text-slate-850">${detailContent}</td>
-                    <td class="px-5 py-4 text-slate-600 break-words leading-relaxed">${r.catatan || '<span class="text-slate-400 italic">Tidak ada catatan</span>'}</td>
+                    <td class="px-5 py-4 text-slate-600 break-words leading-relaxed">${r.catatan ? escapeHtml(r.catatan) : '<span class="text-slate-400 italic">Tidak ada catatan</span>'}</td>
                   </tr>`;
               }).join('') : `<tr><td colspan="4" class="px-5 py-12 text-center text-slate-400">Belum ada riwayat pembelajaran yang tercatat.</td></tr>`}
             </tbody>

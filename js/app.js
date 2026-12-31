@@ -82,7 +82,7 @@ function renderLogin(app) {
   </div>`;
 }
 
-async function resolveUserProfileFromAuth(authUser, fallbackUsername = '') {
+async function resolveUserProfileFromAuth(authUser) {
   if (!supabaseClient || !authUser) return null;
 
   let profile = null;
@@ -94,35 +94,20 @@ async function resolveUserProfileFromAuth(authUser, fallbackUsername = '') {
 
   if (!byUid.error && byUid.data) {
     profile = byUid.data;
-  } else {
-    const emailCandidates = [authUser.email, fallbackUsername].filter(Boolean);
-    if (emailCandidates.length > 0) {
-      const cleanEmail = String(authUser.email || '').replace(/["\\]/g, '').trim();
-      const localPart = cleanEmail.includes('@') ? cleanEmail.split('@')[0] : cleanEmail;
-      const filters = [];
-      if (cleanEmail) filters.push(`email.ilike."${cleanEmail}"`);
-      if (localPart) {
-        filters.push(`email.ilike."${localPart}"`);
-        filters.push(`name.ilike."${localPart}"`);
-      }
-      if (fallbackUsername) {
-        const cleanFb = String(fallbackUsername).replace(/["\\]/g, '').trim();
-        if (cleanFb) {
-          filters.push(`email.ilike."${cleanFb}"`);
-          filters.push(`name.ilike."${cleanFb}"`);
-        }
-      }
-      const { data: list } = await supabaseClient
-        .from('users')
-        .select('id, name, email, role, user_id')
-        .or(filters.join(','))
-        .limit(1);
-      if (list && list.length > 0) {
-        profile = list[0];
-        if (!profile.user_id) {
-          await supabaseClient.from('users').update({ user_id: authUser.id }).eq('id', profile.id);
-        }
-      }
+  } else if (authUser.email) {
+    // Hanya izinkan fallback ke baris yang belum terhubung (user_id IS NULL) dengan email persis
+    const cleanEmail = String(authUser.email).replace(/["\\]/g, '').trim();
+    const { data: unlinked } = await supabaseClient
+      .from('users')
+      .select('id, name, email, role, user_id')
+      .is('user_id', null)
+      .ilike('email', cleanEmail)
+      .limit(1)
+      .maybeSingle();
+
+    if (unlinked) {
+      profile = unlinked;
+      await supabaseClient.from('users').update({ user_id: authUser.id }).eq('id', profile.id).is('user_id', null);
     }
   }
 
@@ -252,31 +237,36 @@ async function handleLogin() {
     }
 
     if (isStudentLoginMode) {
-      // Query hanya siswa yang cocok berdasarkan NIS atau nama (tanpa unduh seluruh tabel)
-      const { data: students, error } = await supabaseClient
-        .from('students')
-        .select('*')
-        .or(`nis.eq."${user}",name.ilike."${user}"`);
-
-      if (error) {
-        console.error("Login error:", error);
-        showLoginError('Terjadi kesalahan saat memeriksa akun');
-        return;
-      }
-
+      // Gunakan RPC verify_student_login jika tersedia agar anon tidak perlu SELECT tabel students
       let matchedStudent = null;
-      if (students && students.length > 0) {
-        for (const s of students) {
-          const expected = s.password || s.nis || '123456';
-          const isMatch = await verifyPassword(pass, expected);
-          if (isMatch) {
-            matchedStudent = s;
-            // Upgrade otomatis password lama ke sha256 ber-salt
-            if (!s.password || !s.password.startsWith('sha256:')) {
-              const newHash = await hashPassword(pass);
-              await supabaseClient.from('students').update({ password: newHash }).eq('id', s.id);
+      const rpcRes = await supabaseClient.rpc('verify_student_login', { p_identifier: user, p_password: pass });
+      if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+        matchedStudent = rpcRes.data[0] || null;
+      } else {
+        // Fallback jika RPC belum dijalankan di SQL Editor
+        const { data: students, error } = await supabaseClient
+          .from('students')
+          .select('*')
+          .or(`nis.eq."${user}",name.ilike."${user}"`);
+
+        if (error) {
+          console.error("Login error:", error);
+          showLoginError('Terjadi kesalahan saat memeriksa akun');
+          return;
+        }
+
+        if (students && students.length > 0) {
+          for (const s of students) {
+            const expected = s.password || s.nis || '123456';
+            const isMatch = await verifyPassword(pass, expected);
+            if (isMatch) {
+              matchedStudent = s;
+              if (!s.password || !s.password.startsWith('sha256:')) {
+                const newHash = await hashPassword(pass);
+                await supabaseClient.from('students').update({ password: newHash }).eq('id', s.id);
+              }
+              break;
             }
-            break;
           }
         }
       }
@@ -644,9 +634,11 @@ async function initApp() {
           user_id: authUser.id
         };
         saveSession();
+      } else {
+        clearSession();
       }
     } else {
-      // Pertahankan sesi lokal untuk mode student, visitor, maupun fallback sementara
+      // Hanya pertahankan sesi lokal untuk mode student dan visitor
       await validateAndLoadSession();
     }
     setupSessionKeepAlive();

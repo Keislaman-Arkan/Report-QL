@@ -248,24 +248,24 @@ function generateGradeBarChartSVG(gradeDataList, category) {
       <g class="grade-col">
         <!-- Bar 1: Tercapai -->
         <rect x="${startX}" y="${y1}" width="${barW}" height="${h1}" rx="3" fill="${colorTercapai}">
-          <title>${g.gradeName} - Tercapai: ${v1}</title>
+          <title>${escapeHtml(g.gradeName)} - Tercapai: ${v1}</title>
         </rect>
         ${v1 > 0 ? `<text x="${startX + barW / 2}" y="${y1 - 4}" font-size="9" font-weight="bold" fill="${colorTercapai}" text-anchor="middle" font-family="'Segoe UI', Tahoma, sans-serif">${v1}</text>` : ''}
 
         <!-- Bar 2: Hampir Tercapai -->
         <rect x="${x2}" y="${y2}" width="${barW}" height="${h2}" rx="3" fill="${colorHampir}">
-          <title>${g.gradeName} - Hampir: ${v2}</title>
+          <title>${escapeHtml(g.gradeName)} - Hampir: ${v2}</title>
         </rect>
         ${v2 > 0 ? `<text x="${x2 + barW / 2}" y="${y2 - 4}" font-size="9" font-weight="bold" fill="${colorHampir}" text-anchor="middle" font-family="'Segoe UI', Tahoma, sans-serif">${v2}</text>` : ''}
 
         <!-- Bar 3: Tertinggal -->
         <rect x="${x3}" y="${y3}" width="${barW}" height="${h3}" rx="3" fill="${colorTertinggal}">
-          <title>${g.gradeName} - Tertinggal: ${v3}</title>
+          <title>${escapeHtml(g.gradeName)} - Tertinggal: ${v3}</title>
         </rect>
         ${v3 > 0 ? `<text x="${x3 + barW / 2}" y="${y3 - 4}" font-size="9" font-weight="bold" fill="${colorTertinggal}" text-anchor="middle" font-family="'Segoe UI', Tahoma, sans-serif">${v3}</text>` : ''}
 
         <!-- Grade Label -->
-        <text x="${centerX}" y="${top + plotH + 15}" font-size="10.5" font-weight="bold" fill="#334155" text-anchor="middle" font-family="'Segoe UI', Tahoma, sans-serif">${g.gradeName}</text>
+        <text x="${centerX}" y="${top + plotH + 15}" font-size="10.5" font-weight="bold" fill="#334155" text-anchor="middle" font-family="'Segoe UI', Tahoma, sans-serif">${escapeHtml(g.gradeName)}</text>
         <text x="${centerX}" y="${top + plotH + 27}" font-size="8.5" fill="#64748b" text-anchor="middle" font-family="'Segoe UI', Tahoma, sans-serif">(${g.totalSiswa} Siswa)</text>
       </g>
     `;
@@ -564,7 +564,7 @@ function renderStatistics(el) {
           ${gradeStatsList.map(g => `
             <div class="p-3.5 bg-slate-50/80 rounded-2xl border border-slate-100 hover:border-slate-200 transition">
               <div class="flex justify-between items-center mb-2">
-                <span class="font-bold text-slate-800 text-sm">${g.gradeName}</span>
+                <span class="font-bold text-slate-800 text-sm">${escapeHtml(g.gradeName)}</span>
                 <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600">${g.totalSiswa} Siswa</span>
               </div>
 
@@ -724,7 +724,7 @@ function exportStatsPDF() {
 
     return `
       <tr>
-        <td style="font-weight: bold; border: 1px solid #cbd5e1; padding: 8px;">${gradeName}</td>
+        <td style="font-weight: bold; border: 1px solid #cbd5e1; padding: 8px;">${escapeHtml(gradeName)}</td>
         <td style="text-align: center; border: 1px solid #cbd5e1; padding: 8px;">${totalSiswa}</td>
         <td style="text-align: center; font-weight: bold; color: #047857; border: 1px solid #cbd5e1; padding: 8px; background-color: #f0fdf4;">${tercapaiB}</td>
         <td style="text-align: center; font-weight: bold; color: #b45309; border: 1px solid #cbd5e1; padding: 8px; background-color: #fffbeb;">${hampirTercapaiB}</td>
@@ -917,7 +917,7 @@ function printStats() {
 
     return `
       <tr>
-        <td style="font-weight: bold; border: 1px solid #cbd5e1; padding: 7px;">${gradeName}</td>
+        <td style="font-weight: bold; border: 1px solid #cbd5e1; padding: 7px;">${escapeHtml(gradeName)}</td>
         <td style="text-align: center; border: 1px solid #cbd5e1; padding: 7px;">${totalSiswa}</td>
         <td style="text-align: center; font-weight: bold; color: #047857; border: 1px solid #cbd5e1; padding: 7px; background-color: #f0fdf4;">${tercapaiB}</td>
         <td style="text-align: center; font-weight: bold; color: #b45309; border: 1px solid #cbd5e1; padding: 7px; background-color: #fffbeb;">${hampirTercapaiB}</td>
