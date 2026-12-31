@@ -122,7 +122,7 @@ function renderStudents(el) {
                 <td class="px-4 py-3 text-slate-500">${escapeHtml(s.grade || '-')}</td>
                 <td class="px-4 py-3"><span class="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md text-xs font-bold border border-slate-200">${escapeHtml(s.kelas || '-')}</span></td>
                 <td class="px-4 py-3 text-xs font-semibold text-emerald-600">Jilid ${s.iqro_jilid||'-'} Hal ${s.iqro_halaman||'-'}</td>
-                <td class="px-4 py-3 text-xs font-semibold text-purple-600">${s.target_hafalan_surat ? `${s.target_hafalan_surat} (Ayt ${s.target_hafalan_ayat_dari||'-'}-${s.target_hafalan_ayat_sampai||'-'})` : 'Juz ' + (s.target_juz||'-')}</td>
+                <td class="px-4 py-3 text-xs font-semibold text-purple-600">${s.target_hafalan_surat ? `${escapeHtml(s.target_hafalan_surat)} (Ayt ${parseInt(s.target_hafalan_ayat_dari)||'-'}-${parseInt(s.target_hafalan_ayat_sampai)||'-'})` : 'Juz ' + (parseInt(s.target_juz)||'-')}</td>
                 ${!isVisitor?`<td class="px-4 py-3 flex justify-center gap-2">
                   <button onclick="editStudent('${s.__backendId}')" class="p-1.5 hover:bg-blue-50 rounded text-blue-600 transition"><i data-lucide="edit" class="w-4 h-4"></i></button>
                   <button onclick="confirmDeleteStudent('${s.__backendId}')" class="p-1.5 hover:bg-red-50 rounded text-red-600 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
@@ -354,16 +354,16 @@ function editStudent(id) {
       </div>
       <div class="p-6 overflow-y-auto flex-1 space-y-5">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div><label class="block text-sm font-semibold text-slate-700 mb-1.5">Nama</label><input id="s-name" value="${s.name}" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm"></div>
-          <div><label class="block text-sm font-semibold text-slate-700 mb-1.5">Tingkat (Grade)</label><select id="s-grade" onchange="handleGradeChangeForm()" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm"><option value="">Pilih Tingkat</option>${gradeList.map(g => `<option value="${g}" ${s.grade === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
+          <div><label class="block text-sm font-semibold text-slate-700 mb-1.5">Nama</label><input id="s-name" value="${escapeHtml(s.name)}" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm"></div>
+          <div><label class="block text-sm font-semibold text-slate-700 mb-1.5">Tingkat (Grade)</label><select id="s-grade" onchange="handleGradeChangeForm()" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm"><option value="">Pilih Tingkat</option>${gradeList.map(g => `<option value="${escapeHtml(g)}" ${s.grade === g ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('')}</select></div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div><label class="block text-sm font-semibold text-slate-700 mb-1.5">Kelas</label><select id="s-kelas" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm"></select></div>
-          <div><label class="block text-sm font-semibold text-slate-700 mb-1.5">NIS (Untuk Login)</label><input id="s-nis" value="${s.nis || ''}" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm" placeholder="Contoh: 120401"></div>
+          <div><label class="block text-sm font-semibold text-slate-700 mb-1.5">NIS (Untuk Login)</label><input id="s-nis" value="${escapeHtml(s.nis || '')}" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm" placeholder="Contoh: 120401"></div>
         </div>
         <div>
           <label class="block text-sm font-semibold text-slate-700 mb-1.5">Kata Sandi Login Siswa</label>
-          <input id="s-password" type="password" value="${s.password || ''}" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm" placeholder="Password default: 123456">
+          <input id="s-password" type="password" value="${escapeHtml(s.password || '')}" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm" placeholder="Password default: 123456">
         </div>
         
         <div class="border-t border-slate-100 pt-4">
@@ -543,9 +543,10 @@ function renderDropdown(prefix, list) {
   }
   dropdown.innerHTML = list.map(s => `
     <div class="p-3 hover:bg-emerald-50 cursor-pointer border-b border-slate-50 last:border-0 text-sm transition" 
-         onmousedown="selectStudent('${prefix}', '${s.__backendId}', '${s.name.replace(/'/g, "\\'")}', '${s.kelas||s.grade||'-'}')">
-      <div class="font-bold text-slate-800">${s.name}</div>
-      <div class="text-xs text-slate-500 mt-0.5">Kelas: ${s.kelas||s.grade||'-'}</div>
+         data-prefix="${escapeHtml(prefix)}" data-id="${escapeHtml(s.__backendId)}" data-name="${escapeHtml(s.name)}" data-kelas="${escapeHtml(s.kelas||s.grade||'-')}"
+         onmousedown="selectStudent(this.dataset.prefix, this.dataset.id, this.dataset.name, this.dataset.kelas)">
+      <div class="font-bold text-slate-800">${escapeHtml(s.name)}</div>
+      <div class="text-xs text-slate-500 mt-0.5">Kelas: ${escapeHtml(s.kelas||s.grade||'-')}</div>
     </div>`
   ).join('');
 }
@@ -630,9 +631,9 @@ function autoFillReportForm(prefix, studentId) {
                   <span>Perhatian: Setoran Sebelumnya Rasib (Harus Mengulang)!</span>
                 </div>
                 <p class="mt-0.5 text-rose-800">
-                  Pada tanggal <strong>${latest.tanggal || '-'}</strong>, setoran <strong>Iqro' Jilid ${latest.iqro_jilid || 1} Hal ${latest.iqro_halaman || 1}</strong> berstatus <span class="font-bold text-rose-700 bg-rose-100 border border-rose-300 px-1.5 py-0.5 rounded">Rasib</span>. Siswa tersebut berstatus <strong>Rasib</strong>, maka <strong>harus mengulang</strong> halaman ini.
+                  Pada tanggal <strong>${escapeHtml(latest.tanggal || '-')}</strong>, setoran <strong>Iqro' Jilid ${parseInt(latest.iqro_jilid) || 1} Hal ${parseInt(latest.iqro_halaman) || 1}</strong> berstatus <span class="font-bold text-rose-700 bg-rose-100 border border-rose-300 px-1.5 py-0.5 rounded">Rasib</span>. Siswa tersebut berstatus <strong>Rasib</strong>, maka <strong>harus mengulang</strong> halaman ini.
                 </p>
-                ${latest.catatan ? `<p class="mt-1 text-[11px] text-rose-700 italic border-l-2 border-rose-300 pl-2">Catatan lalu: "${latest.catatan}"</p>` : ''}
+                ${latest.catatan ? `<p class="mt-1 text-[11px] text-rose-700 italic border-l-2 border-rose-300 pl-2">Catatan lalu: "${escapeHtml(latest.catatan)}"</p>` : ''}
               </div>
             </div>
           `;
@@ -652,9 +653,9 @@ function autoFillReportForm(prefix, studentId) {
                   <span>Keterangan: Setoran Sebelumnya Jayyid (Bisa Lanjut / Mengulang)!</span>
                 </div>
                 <p class="mt-0.5 text-amber-800">
-                  Pada tanggal <strong>${latest.tanggal || '-'}</strong>, setoran <strong>Iqro' Jilid ${latest.iqro_jilid || 1} Hal ${latest.iqro_halaman || 1}</strong> berstatus <span class="font-bold text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded">Jayyid</span>. Siswa tersebut <strong>Jayyid</strong>, jadi <strong>bisa lanjut</strong> dan <strong>bisa mengulang</strong>.
+                  Pada tanggal <strong>${escapeHtml(latest.tanggal || '-')}</strong>, setoran <strong>Iqro' Jilid ${parseInt(latest.iqro_jilid) || 1} Hal ${parseInt(latest.iqro_halaman) || 1}</strong> berstatus <span class="font-bold text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded">Jayyid</span>. Siswa tersebut <strong>Jayyid</strong>, jadi <strong>bisa lanjut</strong> dan <strong>bisa mengulang</strong>.
                 </p>
-                ${latest.catatan ? `<p class="mt-1 text-[11px] text-amber-700 italic border-l-2 border-amber-300 pl-2">Catatan lalu: "${latest.catatan}"</p>` : ''}
+                ${latest.catatan ? `<p class="mt-1 text-[11px] text-amber-700 italic border-l-2 border-amber-300 pl-2">Catatan lalu: "${escapeHtml(latest.catatan)}"</p>` : ''}
                 <div class="mt-2.5 pt-2 border-t border-amber-200 flex items-center gap-2 flex-wrap">
                   <span class="text-[11px] font-semibold text-amber-900">Pilih Aksi:</span>
                   <button type="button" id="ri-btn-lanjut" onclick="applyJayyidChoice('ri', 'advance', { hal: ${nextHal} })" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[11px] font-bold shadow-xs ring-2 ring-emerald-400 flex items-center gap-1 transition">
@@ -703,9 +704,9 @@ function autoFillReportForm(prefix, studentId) {
                     <span>Perhatian: Setoran Sebelumnya Rasib (Harus Mengulang)!</span>
                   </div>
                   <p class="mt-0.5 text-rose-800">
-                    Pada tanggal <strong>${latest.tanggal || '-'}</strong>, bacaan <strong>Surat ${latest.surat || '-'} Ayat ${repeatDari}-${repeatSampai}</strong> berstatus <span class="font-bold text-rose-700 bg-rose-100 border border-rose-300 px-1.5 py-0.5 rounded">Rasib</span>. Siswa tersebut berstatus <strong>Rasib</strong>, maka <strong>harus mengulang</strong> ayat ini.
+                    Pada tanggal <strong>${escapeHtml(latest.tanggal || '-')}</strong>, bacaan <strong>Surat ${escapeHtml(latest.surat || '-')} Ayat ${repeatDari}-${repeatSampai}</strong> berstatus <span class="font-bold text-rose-700 bg-rose-100 border border-rose-300 px-1.5 py-0.5 rounded">Rasib</span>. Siswa tersebut berstatus <strong>Rasib</strong>, maka <strong>harus mengulang</strong> ayat ini.
                   </p>
-                  ${latest.catatan ? `<p class="mt-1 text-[11px] text-rose-700 italic border-l-2 border-rose-300 pl-2">Catatan lalu: "${latest.catatan}"</p>` : ''}
+                  ${latest.catatan ? `<p class="mt-1 text-[11px] text-rose-700 italic border-l-2 border-rose-300 pl-2">Catatan lalu: "${escapeHtml(latest.catatan)}"</p>` : ''}
                 </div>
               </div>
             `;
@@ -726,9 +727,9 @@ function autoFillReportForm(prefix, studentId) {
                     <span>Keterangan: Setoran Sebelumnya Jayyid (Bisa Lanjut / Mengulang)!</span>
                   </div>
                   <p class="mt-0.5 text-amber-800">
-                    Pada tanggal <strong>${latest.tanggal || '-'}</strong>, bacaan <strong>Surat ${latest.surat || '-'} Ayat ${repeatDari}-${repeatSampai}</strong> berstatus <span class="font-bold text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded">Jayyid</span>. Siswa tersebut <strong>Jayyid</strong>, jadi <strong>bisa lanjut</strong> dan <strong>bisa mengulang</strong>.
+                    Pada tanggal <strong>${escapeHtml(latest.tanggal || '-')}</strong>, bacaan <strong>Surat ${escapeHtml(latest.surat || '-')} Ayat ${repeatDari}-${repeatSampai}</strong> berstatus <span class="font-bold text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded">Jayyid</span>. Siswa tersebut <strong>Jayyid</strong>, jadi <strong>bisa lanjut</strong> dan <strong>bisa mengulang</strong>.
                   </p>
-                  ${latest.catatan ? `<p class="mt-1 text-[11px] text-amber-700 italic border-l-2 border-amber-300 pl-2">Catatan lalu: "${latest.catatan}"</p>` : ''}
+                  ${latest.catatan ? `<p class="mt-1 text-[11px] text-amber-700 italic border-l-2 border-amber-300 pl-2">Catatan lalu: "${escapeHtml(latest.catatan)}"</p>` : ''}
                   <div class="mt-2.5 pt-2 border-t border-amber-200 flex items-center gap-2 flex-wrap">
                     <span class="text-[11px] font-semibold text-amber-900">Pilih Aksi:</span>
                     <button type="button" id="rq-btn-lanjut" onclick="applyJayyidChoice('rq', 'advance', { dari: ${nextAyat}, sampai: ${nextAyat} })" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[11px] font-bold shadow-xs ring-2 ring-emerald-400 flex items-center gap-1 transition">
@@ -779,9 +780,9 @@ function autoFillReportForm(prefix, studentId) {
                     <span>Perhatian: Setoran Hafalan Sebelumnya Rasib (Harus Mengulang)!</span>
                   </div>
                   <p class="mt-0.5 text-rose-800">
-                    Pada tanggal <strong>${latest.tanggal || '-'}</strong>, hafalan <strong>Surat ${latest.surat || '-'} Ayat ${repeatDari}-${repeatSampai}</strong> berstatus <span class="font-bold text-rose-700 bg-rose-100 border border-rose-300 px-1.5 py-0.5 rounded">Rasib</span>. Siswa tersebut berstatus <strong>Rasib</strong>, maka <strong>harus mengulang</strong> hafalan ini.
+                    Pada tanggal <strong>${escapeHtml(latest.tanggal || '-')}</strong>, hafalan <strong>Surat ${escapeHtml(latest.surat || '-')} Ayat ${repeatDari}-${repeatSampai}</strong> berstatus <span class="font-bold text-rose-700 bg-rose-100 border border-rose-300 px-1.5 py-0.5 rounded">Rasib</span>. Siswa tersebut berstatus <strong>Rasib</strong>, maka <strong>harus mengulang</strong> hafalan ini.
                   </p>
-                  ${latest.catatan ? `<p class="mt-1 text-[11px] text-rose-700 italic border-l-2 border-rose-300 pl-2">Catatan lalu: "${latest.catatan}"</p>` : ''}
+                  ${latest.catatan ? `<p class="mt-1 text-[11px] text-rose-700 italic border-l-2 border-rose-300 pl-2">Catatan lalu: "${escapeHtml(latest.catatan)}"</p>` : ''}
                 </div>
               </div>
             `;
@@ -802,9 +803,9 @@ function autoFillReportForm(prefix, studentId) {
                     <span>Keterangan: Setoran Hafalan Sebelumnya Jayyid (Bisa Lanjut / Mengulang)!</span>
                   </div>
                   <p class="mt-0.5 text-amber-800">
-                    Pada tanggal <strong>${latest.tanggal || '-'}</strong>, hafalan <strong>Surat ${latest.surat || '-'} Ayat ${repeatDari}-${repeatSampai}</strong> berstatus <span class="font-bold text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded">Jayyid</span>. Siswa tersebut <strong>Jayyid</strong>, jadi <strong>bisa lanjut</strong> dan <strong>bisa mengulang</strong>.
+                    Pada tanggal <strong>${escapeHtml(latest.tanggal || '-')}</strong>, hafalan <strong>Surat ${escapeHtml(latest.surat || '-')} Ayat ${repeatDari}-${repeatSampai}</strong> berstatus <span class="font-bold text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded">Jayyid</span>. Siswa tersebut <strong>Jayyid</strong>, jadi <strong>bisa lanjut</strong> dan <strong>bisa mengulang</strong>.
                   </p>
-                  ${latest.catatan ? `<p class="mt-1 text-[11px] text-amber-700 italic border-l-2 border-amber-300 pl-2">Catatan lalu: "${latest.catatan}"</p>` : ''}
+                  ${latest.catatan ? `<p class="mt-1 text-[11px] text-amber-700 italic border-l-2 border-amber-300 pl-2">Catatan lalu: "${escapeHtml(latest.catatan)}"</p>` : ''}
                   <div class="mt-2.5 pt-2 border-t border-amber-200 flex items-center gap-2 flex-wrap">
                     <span class="text-[11px] font-semibold text-amber-900">Pilih Aksi:</span>
                     <button type="button" id="rh-btn-lanjut" onclick="applyJayyidChoice('rh', 'advance', { dari: ${nextAyat}, sampai: ${nextAyat} })" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[11px] font-bold shadow-xs ring-2 ring-emerald-400 flex items-center gap-1 transition">

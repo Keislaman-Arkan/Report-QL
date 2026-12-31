@@ -1,4 +1,7 @@
 js/supabase-config.js
+.env
+.env.*
 .agents/
 skills-lock.json
+
 

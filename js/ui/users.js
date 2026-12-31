@@ -30,7 +30,7 @@ function renderUserManagement(el) {
               <tr class="hover:bg-slate-50/50 transition">
                 <td class="px-5 py-3 font-medium text-slate-700">${escapeHtml(u.name)}</td>
                 <td class="px-5 py-3 text-slate-500">${escapeHtml(u.email||'-')}</td>
-                <td class="px-5 py-3"><span class="px-3 py-1 rounded-full text-xs font-bold ${u.role==='admin'?'bg-purple-100 text-purple-700':u.role==='guru'?'bg-blue-100 text-blue-700':'bg-slate-100 text-slate-700'}">${u.role.toUpperCase()}</span></td>
+                <td class="px-5 py-3"><span class="px-3 py-1 rounded-full text-xs font-bold ${u.role==='admin'?'bg-purple-100 text-purple-700':u.role==='guru'?'bg-blue-100 text-blue-700':'bg-slate-100 text-slate-700'}">${escapeHtml(String(u.role||'').toUpperCase())}</span></td>
                 <td class="px-5 py-3 flex justify-center">
                   <button onclick="deleteUser('${u.__backendId}')" class="p-2 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                 </td>
@@ -176,7 +176,7 @@ function editGuruAccount(id) {
     <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl fade-in">
       <h3 class="font-bold text-lg text-slate-800 mb-5">Edit Identitas Guru</h3>
       <div class="space-y-4">
-        <div><label class="block text-sm font-semibold text-slate-700 mb-1.5">Nama Lengkap</label><input id="ga-name" value="${guru.name}" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm"></div>
+        <div><label class="block text-sm font-semibold text-slate-700 mb-1.5">Nama Lengkap</label><input id="ga-name" value="${escapeHtml(guru.name)}" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm"></div>
         <div><label class="block text-sm font-semibold text-slate-700 mb-1.5">Ubah Sandi</label><input id="ga-password" type="password" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm" placeholder="(Kosongkan jika tidak ingin diubah)"></div>
       </div>
       <div class="flex gap-3 mt-6">
@@ -309,7 +309,7 @@ function confirmDeleteGuruAccount(id) {
       <div class="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4"><i data-lucide="user-x" class="w-8 h-8 text-red-500"></i></div>
       <h3 class="font-bold text-xl text-slate-800 mb-2">Hapus Akun Guru?</h3>
       <p class="text-sm text-slate-500 mb-1">Aksi ini akan menghapus permanen akses login atas nama:</p>
-      <p class="font-bold text-slate-700 text-lg mb-6">${guru.name}</p>
+      <p class="font-bold text-slate-700 text-lg mb-6">${escapeHtml(guru.name)}</p>
       <div class="flex gap-3">
         <button onclick="closeGuruAccountModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-xl text-sm font-semibold transition">Kembali</button>
         <button onclick="doDeleteGuruAccount()" class="flex-1 bg-red-500 hover:bg-red-600 text-white py-3 rounded-xl text-sm font-semibold shadow-md shadow-red-200 transition">Ya, Hapus</button>

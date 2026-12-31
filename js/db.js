@@ -21,7 +21,7 @@ window.elementSdk = {
 window.dataSdk = {
   init: async function(handler) {
     window._dataHandler = handler;
-    if (supabaseClient) {
+    if (supabaseClient && currentUser && ['student', 'guru', 'admin'].includes(currentUser.role)) {
       await this.fetchAll();
     }
     return { isOk: true };
@@ -57,6 +57,9 @@ window.dataSdk = {
   
   fetchAll: async function() {
     if (!supabaseClient) return;
+    if (!currentUser || !['student', 'guru', 'admin'].includes(currentUser.role)) {
+      return;
+    }
     try {
       let usersData = [];
       let studentsData = [];
@@ -65,7 +68,7 @@ window.dataSdk = {
 
       // Keamanan Tingkat Lanjut: Isolasi Data Santri / Siswa (SEC-AUD-01)
       // Jika role adalah Siswa, hanya muat profil & laporan miliknya sendiri
-      if (currentUser && currentUser.role === 'student') {
+      if (currentUser.role === 'student') {
         const [studentRes, reportsRes, settingsRows] = await Promise.all([
           supabaseClient.from('students').select('*').eq('id', currentUser.id),
           supabaseClient.from('reports').select('*').eq('student_id', currentUser.id),

@@ -473,22 +473,22 @@ function renderReportContentHtml() {
     if (info.status === '-') return '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-400">-</span>';
     if (info.status === 'Belum ada target') return '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-400">Belum ada target</span>';
     return info.tuntas
-      ? `<span title="${info.targetLabel}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">✓ Tuntas</span>`
-      : `<span title="${info.targetLabel}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200">⏳ Belum Tuntas</span>`;
+      ? `<span title="${escapeHtml(info.targetLabel)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">✓ Tuntas</span>`
+      : `<span title="${escapeHtml(info.targetLabel)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200">⏳ Belum Tuntas</span>`;
   }
 
   function getPerkembangan(r) {
     const data = getReportPerkembanganData(r, allReports, students);
     if (!data) return '-';
     if (data.singleReport) {
-      return `<span class="text-[11px] text-slate-400 font-medium">${data.totalText} <br/>(Baru 1 laporan)</span>`;
+      return `<span class="text-[11px] text-slate-400 font-medium">${escapeHtml(data.totalText)} <br/>(Baru 1 laporan)</span>`;
     }
     return `
       <div class="text-xs">
-        <div class="font-bold text-indigo-600 mb-0.5">${data.totalText}</div>
+        <div class="font-bold text-indigo-600 mb-0.5">${escapeHtml(data.totalText)}</div>
         <div class="text-[10px] text-slate-500 leading-tight whitespace-nowrap">
-          Awal: ${data.firstDetail}<br>
-          Akhir: ${data.lastDetail}
+          Awal: ${escapeHtml(data.firstDetail)}<br>
+          Akhir: ${escapeHtml(data.lastDetail)}
         </div>
       </div>
     `;
@@ -524,8 +524,8 @@ function renderReportContentHtml() {
             ${reports.length ? reports.map(r => {
               const student = students.find(s => s.__backendId === r.student_id);
               const detail = r.report_type === 'iqro'
-                ? `Jilid ${r.iqro_jilid} Hal ${r.iqro_halaman}`
-                : `<span class="inline-flex items-center gap-1.5 cursor-pointer hover:text-emerald-700 hover:underline font-medium" onclick="openQuranViewer({ surah: '${(r.surat||'').replace(/'/g, "\\'")}', fromAyah: ${r.ayat_dari||1}, toAyah: ${r.ayat_sampai||1}, studentName: '${(student?.name||'').replace(/'/g, "\\'")}', reportType: '${r.report_type}' })" title="Klik untuk membuka teks ayat"><i data-lucide="book-open" class="w-3.5 h-3.5 text-slate-400 hover:text-emerald-600 no-print"></i> Juz ${r.juz} ${r.surat} (${r.ayat_dari}-${r.ayat_sampai})</span>`;
+                ? `Jilid ${parseInt(r.iqro_jilid) || 0} Hal ${parseInt(r.iqro_halaman) || 0}`
+                : `<span class="inline-flex items-center gap-1.5 cursor-pointer hover:text-emerald-700 hover:underline font-medium" data-surah="${escapeHtml(r.surat || '')}" data-from="${parseInt(r.ayat_dari) || 1}" data-to="${parseInt(r.ayat_sampai) || 1}" data-student="${escapeHtml(student?.name || '')}" data-type="${escapeHtml(r.report_type || '')}" onclick="openQuranViewer({ surah: this.dataset.surah, fromAyah: Number(this.dataset.from), toAyah: Number(this.dataset.to), studentName: this.dataset.student, reportType: this.dataset.type })" title="Klik untuk membuka teks ayat"><i data-lucide="book-open" class="w-3.5 h-3.5 text-slate-400 hover:text-emerald-600 no-print"></i> Juz ${parseInt(r.juz) || 0} ${escapeHtml(r.surat || '')} (${parseInt(r.ayat_dari) || 1}-${parseInt(r.ayat_sampai) || 1})</span>`;
               const statusInfo = getStatusBadgeStyle(r.status);
               const ketuntasanBadge = getKetuntasanBadge(r, student);
               return `<tr class="hover:bg-slate-50/50 transition">
@@ -533,7 +533,7 @@ function renderReportContentHtml() {
                 <td class="px-5 py-3 font-semibold text-slate-800 report-student-name-cell">${escapeHtml(student?.name||'-')} <span class="text-xs font-normal text-slate-400 block">${escapeHtml(student?.kelas||'')}</span></td>
                 <td class="px-5 py-3 capitalize"><span class="bg-slate-100 px-2 py-1 rounded text-xs text-slate-600 border border-slate-200">${escapeHtml(r.report_type)}</span></td>
                 <td class="px-5 py-3 text-slate-600">${detail}</td>
-                <td class="px-5 py-3"><span class="px-3 py-1 rounded-full text-xs font-bold ${statusInfo.badgeClass}">${statusInfo.label}</span></td>
+                <td class="px-5 py-3"><span class="px-3 py-1 rounded-full text-xs font-bold ${statusInfo.badgeClass}">${escapeHtml(statusInfo.label)}</span></td>
                 <td class="px-5 py-3 text-slate-600 max-w-[200px] truncate cursor-pointer hover:text-slate-900 transition-all duration-200" onclick="toggleNoteExpansion(this)" title="Klik untuk memperluas/menciutkan">${escapeHtml(r.catatan)||'-'}</td>
                 <td class="px-5 py-3">${getPerkembangan(r)}</td>
                 <td class="px-5 py-3">${ketuntasanBadge}</td>

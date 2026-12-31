@@ -1,0 +1,10 @@
+.env
+.env.*
+.git/
+.github/
+.agents/
+supabase/
+migrate-auth.js
+Update.md
+THREAT-MODEL.md
+skills-lock.json
