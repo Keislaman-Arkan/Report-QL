@@ -20,8 +20,49 @@ const RAPORT_SIKAP_ASPEK = [
 let raportFilterHalaqohId = '';
 let raportFilterKelas = '';
 let raportSearchQuery = '';
+let raportShowAll = false;
 let raportActiveSubTab = 'siswa'; // 'siswa' | 'pengaturan'
 let editingRaportStudentId = null;
+
+function hasActiveRaportFilter() {
+  return Boolean(
+    raportFilterHalaqohId ||
+    raportFilterKelas ||
+    (raportSearchQuery && raportSearchQuery.trim()) ||
+    raportShowAll
+  );
+}
+
+function showAllRaports() {
+  raportShowAll = true;
+  renderPage();
+}
+
+function resetRaportFilters() {
+  raportFilterHalaqohId = '';
+  raportFilterKelas = '';
+  raportSearchQuery = '';
+  raportShowAll = false;
+  renderPage();
+}
+
+function handleRaportSearchInput(val) {
+  raportSearchQuery = val;
+  const area = document.getElementById('raport-content-area');
+  if (area) {
+    const isAdmin = currentUser.role === 'admin';
+    const cfg = getRaportConfig();
+    const halaqohList = getHalaqohList();
+    const visibleHalaqohList = isAdmin
+      ? halaqohList
+      : halaqohList.filter(h =>
+          h.teacher_id === currentUser.id ||
+          (h.teacher_name && currentUser.name && h.teacher_name.toLowerCase() === currentUser.name.toLowerCase())
+        );
+    area.innerHTML = renderRaportListContentHtml(cfg, isAdmin, visibleHalaqohList);
+    if (window.lucide) lucide.createIcons();
+  }
+}
 
 function getRaportConfig() {
   const setting = allData.find(x => x.type === 'setting' && x.subject === 'raport_config');
@@ -210,10 +251,92 @@ function renderRaport(el) {
         (h.teacher_name && currentUser.name && h.teacher_name.toLowerCase() === currentUser.name.toLowerCase())
       );
 
-  const allStudents = getStudents();
   const classes = getAllClassesFlat();
 
-  let filteredStudents = allStudents;
+  el.innerHTML = `
+  <div class="fade-in max-w-7xl mx-auto space-y-6">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div>
+        <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2.5">
+          <div class="p-2 bg-emerald-100 rounded-xl text-emerald-700"><i data-lucide="award" class="w-6 h-6"></i></div>
+          Raport Pembelajaran Al-Qur'an
+        </h2>
+        <p class="text-slate-500 text-sm mt-1">
+          ${escapeHtml(cfg.schoolName)} &bull; Tahun Pelajaran <strong>${escapeHtml(cfg.tahunPelajaran)}</strong> &bull; Semester <strong>${escapeHtml(cfg.semester)}</strong>
+        </p>
+      </div>
+      ${raportActiveSubTab === 'siswa' ? `
+        <button onclick="printFilteredRaports()" class="w-full md:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-md transition flex items-center justify-center gap-2">
+          <i data-lucide="printer" class="w-4 h-4"></i> Cetak Semua (Filter Aktif)
+        </button>
+      ` : ''}
+    </div>
+
+    ${isAdmin ? `
+      <div class="flex gap-1 border-b border-slate-200">
+        <button onclick="raportActiveSubTab='siswa';renderPage()" class="px-5 py-3 text-sm font-semibold transition ${raportActiveSubTab==='siswa' ? 'border-b-2 border-emerald-600 text-emerald-700' : 'text-slate-500 hover:text-slate-700'}">Daftar &amp; Input Raport Siswa</button>
+        <button onclick="raportActiveSubTab='pengaturan';renderPage()" class="px-5 py-3 text-sm font-semibold transition ${raportActiveSubTab==='pengaturan' ? 'border-b-2 border-emerald-600 text-emerald-700' : 'text-slate-500 hover:text-slate-700'}">Pengaturan &amp; Target Semester</button>
+      </div>
+    ` : ''}
+
+    ${raportActiveSubTab === 'pengaturan' && isAdmin ? renderRaportSettingsSection(cfg) : `
+      <div class="bg-white p-4 md:p-5 rounded-2xl shadow-sm border border-slate-100">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Filter Raport Siswa</span>
+          ${hasActiveRaportFilter() ? `<button type="button" onclick="resetRaportFilters()" class="text-xs font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-1"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i> Reset Filter</button>` : ''}
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Cari Nama / NIS Siswa</label>
+            <input type="text" value="${escapeHtml(raportSearchQuery)}" oninput="handleRaportSearchInput(this.value)" placeholder="Ketik nama atau NIS..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Filter Halaqoh</label>
+            <select onchange="raportFilterHalaqohId=this.value;raportShowAll=false;renderPage()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-white">
+              <option value="">Semua Halaqoh</option>
+              ${visibleHalaqohList.map(h => `<option value="${escapeHtml(h.id)}" ${raportFilterHalaqohId===h.id?'selected':''}>${escapeHtml(h.name)} (${escapeHtml(h.teacher_name || '-')})</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Filter Kelas</label>
+            <select onchange="raportFilterKelas=this.value;raportShowAll=false;renderPage()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-white">
+              <option value="">Semua Kelas</option>
+              ${classes.map(c => `<option value="${escapeHtml(c)}" ${raportFilterKelas===c?'selected':''}>${escapeHtml(c)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="raport-content-area">
+        ${renderRaportListContentHtml(cfg, isAdmin, visibleHalaqohList)}
+      </div>
+    `}
+  </div>
+  <div id="raport-modal-slot"></div>
+  `;
+  if (window.lucide) lucide.createIcons();
+}
+
+function renderRaportListContentHtml(cfg, isAdmin, visibleHalaqohList) {
+  if (!hasActiveRaportFilter()) {
+    return `
+      <div class="bg-white rounded-2xl p-10 md:p-14 text-center shadow-sm border border-slate-100">
+        <div class="w-16 h-16 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="award" class="w-8 h-8"></i>
+        </div>
+        <h3 class="text-lg font-bold text-slate-800 mb-2">Pilih Halaqoh, Kelas, atau Cari Siswa Terlebih Dahulu</h3>
+        <p class="text-sm text-slate-500 max-w-md mx-auto mb-6">
+          Untuk menjaga performa tetap cepat, daftar raport siswa hanya dimuat setelah Anda memilih <strong>Halaqoh</strong>, <strong>Kelas</strong>, atau mengetikkan <strong>Nama / NIS Siswa</strong>.
+        </p>
+        <button type="button" onclick="showAllRaports()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-semibold transition">
+          <i data-lucide="list" class="w-4 h-4"></i> Tampilkan Semua Siswa
+        </button>
+      </div>
+    `;
+  }
+
+  const halaqohList = getHalaqohList();
+  let filteredStudents = getStudents();
   if (!isAdmin && visibleHalaqohList.length > 0 && !raportFilterHalaqohId) {
     const allowedIds = new Set(visibleHalaqohList.flatMap(h => h.student_ids || []));
     filteredStudents = filteredStudents.filter(s => allowedIds.has(s.__backendId));
@@ -235,120 +358,67 @@ function renderRaport(el) {
   }
   filteredStudents = [...filteredStudents].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
-  el.innerHTML = `
-  <div class="fade-in max-w-7xl mx-auto space-y-6">
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-      <div>
-        <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2.5">
-          <div class="p-2 bg-emerald-100 rounded-xl text-emerald-700"><i data-lucide="award" class="w-6 h-6"></i></div>
-          Raport Pembelajaran Al-Qur'an
-        </h2>
-        <p class="text-slate-500 text-sm mt-1">
-          ${escapeHtml(cfg.schoolName)} &bull; Tahun Pelajaran <strong>${escapeHtml(cfg.tahunPelajaran)}</strong> &bull; Semester <strong>${escapeHtml(cfg.semester)}</strong>
-        </p>
+  return `
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+      <div class="overflow-x-auto w-full">
+        <table class="w-full text-sm min-w-[820px]">
+          <thead class="bg-slate-50 border-b border-slate-100">
+            <tr>
+              <th class="text-left px-5 py-3.5 font-semibold text-slate-600">Siswa</th>
+              <th class="text-left px-5 py-3.5 font-semibold text-slate-600">Kelas</th>
+              <th class="text-left px-5 py-3.5 font-semibold text-slate-600">Guru QL</th>
+              <th class="text-center px-4 py-3.5 font-semibold text-slate-600">Nilai Harian</th>
+              <th class="text-center px-4 py-3.5 font-semibold text-slate-600">Praktik Tahsin</th>
+              <th class="text-center px-4 py-3.5 font-semibold text-slate-600">Status</th>
+              <th class="text-center px-5 py-3.5 font-semibold text-slate-600">Aksi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-50">
+            ${filteredStudents.length ? filteredStudents.map(st => {
+              const rd = getStudentRaportData(st, cfg);
+              const avgHarian = Math.round((Number(rd.nilaiTahsin) + Number(rd.nilaiHafalan)) / 2);
+              const avgPraktik = Math.round((Number(rd.fashih) + Number(rd.tartil) + Number(rd.lancar) + Number(rd.tajwid)) / 4);
+              const infoH = getRaportGradeInfo(avgHarian);
+              const infoP = getRaportGradeInfo(avgPraktik);
+              return `
+                <tr class="hover:bg-slate-50/60 transition">
+                  <td class="px-5 py-3">
+                    <div class="font-bold text-slate-800">${escapeHtml(st.name)}</div>
+                    <div class="text-xs text-slate-400">NIS: ${escapeHtml(st.nis || '-')}</div>
+                  </td>
+                  <td class="px-5 py-3 text-slate-600">${escapeHtml(st.kelas || st.grade || '-')}</td>
+                  <td class="px-5 py-3 text-slate-600 text-xs">${escapeHtml(rd.guruName || '-')}</td>
+                  <td class="px-4 py-3 text-center">
+                    <span class="font-bold text-slate-800">${avgHarian}</span>
+                    <span class="text-xs text-slate-500 ml-1">(${infoH.predikat})</span>
+                  </td>
+                  <td class="px-4 py-3 text-center">
+                    <span class="font-bold text-slate-800">${avgPraktik}</span>
+                    <span class="text-xs text-slate-500 ml-1">(${infoP.predikat})</span>
+                  </td>
+                  <td class="px-4 py-3 text-center">
+                    ${rd.isSaved
+                      ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Sudah Diedit</span>'
+                      : '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Otomatis</span>'}
+                  </td>
+                  <td class="px-5 py-3 text-center whitespace-nowrap">
+                    <div class="inline-flex items-center gap-1.5">
+                      <button onclick="openRaportEditorModal('${escapeHtml(st.__backendId)}')" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold transition inline-flex items-center gap-1">
+                        <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Isi / Edit
+                      </button>
+                      <button onclick="printSingleRaport('${escapeHtml(st.__backendId)}')" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition inline-flex items-center gap-1">
+                        <i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak A4
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('') : '<tr><td colspan="7" class="px-5 py-12 text-center text-slate-400">Tidak ada siswa yang sesuai dengan filter.</td></tr>'}
+          </tbody>
+        </table>
       </div>
-      ${raportActiveSubTab === 'siswa' ? `
-        <button onclick="printFilteredRaports()" class="w-full md:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-md transition flex items-center justify-center gap-2">
-          <i data-lucide="printer" class="w-4 h-4"></i> Cetak Semua (${filteredStudents.length} Siswa)
-        </button>
-      ` : ''}
     </div>
-
-    ${isAdmin ? `
-      <div class="flex gap-1 border-b border-slate-200">
-        <button onclick="raportActiveSubTab='siswa';renderPage()" class="px-5 py-3 text-sm font-semibold transition ${raportActiveSubTab==='siswa' ? 'border-b-2 border-emerald-600 text-emerald-700' : 'text-slate-500 hover:text-slate-700'}">Daftar &amp; Input Raport Siswa</button>
-        <button onclick="raportActiveSubTab='pengaturan';renderPage()" class="px-5 py-3 text-sm font-semibold transition ${raportActiveSubTab==='pengaturan' ? 'border-b-2 border-emerald-600 text-emerald-700' : 'text-slate-500 hover:text-slate-700'}">Pengaturan &amp; Target Semester</button>
-      </div>
-    ` : ''}
-
-    ${raportActiveSubTab === 'pengaturan' && isAdmin ? renderRaportSettingsSection(cfg) : `
-      <div class="bg-white p-4 md:p-5 rounded-2xl shadow-sm border border-slate-100">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-500 mb-1">Cari Nama / NIS Siswa</label>
-            <input type="text" value="${escapeHtml(raportSearchQuery)}" oninput="raportSearchQuery=this.value;renderPage({keepScroll:true})" placeholder="Ketik nama atau NIS..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-500 mb-1">Filter Halaqoh</label>
-            <select onchange="raportFilterHalaqohId=this.value;renderPage()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-white">
-              <option value="">Semua Halaqoh</option>
-              ${visibleHalaqohList.map(h => `<option value="${h.id}" ${raportFilterHalaqohId===h.id?'selected':''}>${escapeHtml(h.name)} (${escapeHtml(h.teacher_name || '-')})</option>`).join('')}
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-500 mb-1">Filter Kelas</label>
-            <select onchange="raportFilterKelas=this.value;renderPage()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-white">
-              <option value="">Semua Kelas</option>
-              ${classes.map(c => `<option value="${escapeHtml(c)}" ${raportFilterKelas===c?'selected':''}>${escapeHtml(c)}</option>`).join('')}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-        <div class="overflow-x-auto w-full">
-          <table class="w-full text-sm min-w-[820px]">
-            <thead class="bg-slate-50 border-b border-slate-100">
-              <tr>
-                <th class="text-left px-5 py-3.5 font-semibold text-slate-600">Siswa</th>
-                <th class="text-left px-5 py-3.5 font-semibold text-slate-600">Kelas</th>
-                <th class="text-left px-5 py-3.5 font-semibold text-slate-600">Guru QL</th>
-                <th class="text-center px-4 py-3.5 font-semibold text-slate-600">Nilai Harian</th>
-                <th class="text-center px-4 py-3.5 font-semibold text-slate-600">Praktik Tahsin</th>
-                <th class="text-center px-4 py-3.5 font-semibold text-slate-600">Status</th>
-                <th class="text-center px-5 py-3.5 font-semibold text-slate-600">Aksi</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-50">
-              ${filteredStudents.length ? filteredStudents.map(st => {
-                const rd = getStudentRaportData(st, cfg);
-                const avgHarian = Math.round((Number(rd.nilaiTahsin) + Number(rd.nilaiHafalan)) / 2);
-                const avgPraktik = Math.round((Number(rd.fashih) + Number(rd.tartil) + Number(rd.lancar) + Number(rd.tajwid)) / 4);
-                const infoH = getRaportGradeInfo(avgHarian);
-                const infoP = getRaportGradeInfo(avgPraktik);
-                return `
-                  <tr class="hover:bg-slate-50/60 transition">
-                    <td class="px-5 py-3">
-                      <div class="font-bold text-slate-800">${escapeHtml(st.name)}</div>
-                      <div class="text-xs text-slate-400">NIS: ${escapeHtml(st.nis || '-')}</div>
-                    </td>
-                    <td class="px-5 py-3 text-slate-600">${escapeHtml(st.kelas || st.grade || '-')}</td>
-                    <td class="px-5 py-3 text-slate-600 text-xs">${escapeHtml(rd.guruName || '-')}</td>
-                    <td class="px-4 py-3 text-center">
-                      <span class="font-bold text-slate-800">${avgHarian}</span>
-                      <span class="text-xs text-slate-500 ml-1">(${infoH.predikat})</span>
-                    </td>
-                    <td class="px-4 py-3 text-center">
-                      <span class="font-bold text-slate-800">${avgPraktik}</span>
-                      <span class="text-xs text-slate-500 ml-1">(${infoP.predikat})</span>
-                    </td>
-                    <td class="px-4 py-3 text-center">
-                      ${rd.isSaved
-                        ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Sudah Diedit</span>'
-                        : '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Otomatis</span>'}
-                    </td>
-                    <td class="px-5 py-3 text-center whitespace-nowrap">
-                      <div class="inline-flex items-center gap-1.5">
-                        <button onclick="openRaportEditorModal('${st.__backendId}')" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold transition inline-flex items-center gap-1">
-                          <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Isi / Edit
-                        </button>
-                        <button onclick="printSingleRaport('${st.__backendId}')" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition inline-flex items-center gap-1">
-                          <i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak A4
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                `;
-              }).join('') : '<tr><td colspan="7" class="px-5 py-12 text-center text-slate-400">Tidak ada siswa yang sesuai dengan filter.</td></tr>'}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `}
-  </div>
-  <div id="raport-modal-slot"></div>
   `;
-  if (window.lucide) lucide.createIcons();
 }
 
 function renderRaportSettingsSection(cfg) {
@@ -956,6 +1026,10 @@ function printSingleRaport(studentId) {
 }
 
 function printFilteredRaports() {
+  if (!hasActiveRaportFilter()) {
+    showToast('Pilih filter Halaqoh, Kelas, atau cari siswa terlebih dahulu sebelum mencetak', 'warning');
+    return;
+  }
   const isAdmin = currentUser.role === 'admin';
   const halaqohList = getHalaqohList();
   const visibleHalaqohList = isAdmin

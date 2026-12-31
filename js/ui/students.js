@@ -2,48 +2,100 @@
 let studentFilterClass = "";
 let studentFilterGrade = null;
 let studentSearchQuery = ""; // Query pencarian untuk tabel
+let studentShowAll = false;
 
-function filterByGrade(grade) { studentFilterGrade = grade; studentFilterClass = ""; renderPage(); }
-function filterByClass(className) { studentFilterClass = className; renderPage(); }
+function hasActiveStudentFilter() {
+  return Boolean(
+    studentFilterGrade ||
+    studentFilterClass ||
+    (studentSearchQuery && studentSearchQuery.trim()) ||
+    studentShowAll
+  );
+}
+
+function showAllStudents() {
+  studentShowAll = true;
+  renderPage();
+}
+
+function filterByGrade(grade) { studentFilterGrade = grade; studentFilterClass = ""; studentShowAll = false; renderPage(); }
+function filterByClass(className) { studentFilterClass = className; studentShowAll = false; renderPage(); }
 
 function handleStudentTableSearch(val) {
   studentSearchQuery = val;
-  const query = val.toLowerCase().trim();
-  const rows = document.querySelectorAll("#student-table-body tr:not(#student-table-no-results)");
-  let hasVisibleRows = false;
-  
-  rows.forEach(row => {
-    const nameCell = row.querySelector(".student-name-cell");
-    if (nameCell) {
-      const name = nameCell.textContent.toLowerCase();
-      if (name.includes(query)) {
-        row.style.display = "";
-        hasVisibleRows = true;
-      } else {
-        row.style.display = "none";
-      }
-    }
-  });
-
-  const noResultsRow = document.getElementById("student-table-no-results");
-  if (noResultsRow) {
-    if (!hasVisibleRows && rows.length > 0) {
-      noResultsRow.style.display = "";
-    } else {
-      noResultsRow.style.display = "none";
-    }
+  const area = document.getElementById('student-content-area');
+  if (area) {
+    area.innerHTML = renderStudentTableContentHtml();
+    if (window.lucide) lucide.createIcons();
   }
+}
+
+function renderStudentTableContentHtml() {
+  const isVisitor = currentUser.role === 'visitor';
+  if (!hasActiveStudentFilter()) {
+    return `
+      <div class="bg-white rounded-xl p-10 md:p-14 text-center shadow-sm border border-slate-100">
+        <div class="w-16 h-16 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="users" class="w-8 h-8"></i>
+        </div>
+        <h3 class="text-lg font-bold text-slate-800 mb-2">Pilih Tingkat, Kelas, atau Cari Nama Siswa</h3>
+        <p class="text-sm text-slate-500 max-w-md mx-auto mb-6">
+          Untuk menjaga halaman tetap cepat dan ringan, daftar siswa hanya ditampilkan setelah Anda memilih <strong>Tingkat (Grade)</strong>, <strong>Kelas</strong>, atau mengetik di kolom pencarian.
+        </p>
+        <button type="button" onclick="showAllStudents()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-semibold transition">
+          <i data-lucide="list" class="w-4 h-4"></i> Tampilkan Semua Data
+        </button>
+      </div>
+    `;
+  }
+
+  let students = getStudents();
+  if (studentFilterGrade) students = students.filter(s => s.grade === studentFilterGrade);
+  if (studentFilterClass) students = students.filter(s => s.kelas === studentFilterClass);
+  if (studentSearchQuery && studentSearchQuery.trim()) {
+    const q = studentSearchQuery.toLowerCase().trim();
+    students = students.filter(s => (s.name || '').toLowerCase().includes(q));
+  }
+
+  return `
+    <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+      <div class="overflow-x-auto w-full">
+        <table class="w-full text-sm min-w-[700px]">
+          <thead class="bg-slate-50 border-b border-slate-100">
+            <tr>
+              <th class="text-left px-4 py-3 font-semibold text-slate-600">Nama</th>
+              <th class="text-left px-4 py-3 font-semibold text-slate-600">Tingkat</th>
+              <th class="text-left px-4 py-3 font-semibold text-slate-600">Kelas</th>
+              <th class="text-left px-4 py-3 font-semibold text-slate-600">Target Iqro'</th>
+              <th class="text-left px-4 py-3 font-semibold text-slate-600">Target Hafalan</th>
+              ${!isVisitor?'<th class="text-center px-4 py-3 font-semibold text-slate-600">Aksi</th>':''}
+            </tr>
+          </thead>
+          <tbody id="student-table-body" class="divide-y divide-slate-50">
+            ${students.length ? students.map(s => `
+              <tr class="hover:bg-slate-50/50 transition">
+                <td class="px-4 py-3 font-bold text-slate-700 student-name-cell">${escapeHtml(s.name)}</td>
+                <td class="px-4 py-3 text-slate-500">${escapeHtml(s.grade || '-')}</td>
+                <td class="px-4 py-3"><span class="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md text-xs font-bold border border-slate-200">${escapeHtml(s.kelas || '-')}</span></td>
+                <td class="px-4 py-3 text-xs font-semibold text-emerald-600">Jilid ${parseInt(s.iqro_jilid)||'-'} Hal ${parseInt(s.iqro_halaman)||'-'}</td>
+                <td class="px-4 py-3 text-xs font-semibold text-purple-600">${s.target_hafalan_surat ? `${escapeHtml(s.target_hafalan_surat)} (Ayt ${parseInt(s.target_hafalan_ayat_dari)||'-'}-${parseInt(s.target_hafalan_ayat_sampai)||'-'})` : 'Juz ' + (parseInt(s.target_juz)||'-')}</td>
+                ${!isVisitor?`<td class="px-4 py-3 flex justify-center gap-2">
+                  <button onclick="editStudent('${escapeHtml(s.__backendId)}')" class="p-1.5 hover:bg-blue-50 rounded text-blue-600 transition"><i data-lucide="edit" class="w-4 h-4"></i></button>
+                  <button onclick="confirmDeleteStudent('${escapeHtml(s.__backendId)}')" class="p-1.5 hover:bg-red-50 rounded text-red-600 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </td>`:''}
+              </tr>
+            `).join('') : '<tr><td colspan="6" class="px-4 py-12 text-center text-slate-400">Tidak ada data siswa yang sesuai.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
 }
 
 function renderStudents(el) {
   const isVisitor = currentUser.role === 'visitor';
   const map = getGradeKelasMap();
   const gradeList = Object.keys(map);
-  
-  let students = getStudents();
-  if (studentFilterGrade) students = students.filter(s => s.grade === studentFilterGrade);
-  if (studentFilterClass) students = students.filter(s => s.kelas === studentFilterClass);
-  
   const displayKelas = studentFilterGrade ? (map[studentFilterGrade] || []) : getAllClassesFlat();
   
   el.innerHTML = `
@@ -61,7 +113,7 @@ function renderStudents(el) {
             <i data-lucide="search" class="w-4 h-4 text-slate-400"></i>
           </div>
           ${isVisitor ? `
-            <input type="text" id="search-table-student" placeholder="Ketik nama siswa..." class="w-full pl-10 px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition" oninput="handleStudentTableSearch(this.value)" value="${studentSearchQuery}">
+            <input type="text" id="search-table-student" placeholder="Ketik nama siswa..." class="w-full pl-10 px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition" oninput="handleStudentTableSearch(this.value)" value="${escapeHtml(studentSearchQuery)}">
           ` : `
             <input type="text" id="search-edit-student" placeholder="Ketik nama siswa..." class="w-full pl-10 px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition" autocomplete="off" oninput="filterStudents('edit', this.value)" onfocus="filterStudents('edit', this.value)">
             <input type="hidden" id="edit-student" value="">
@@ -86,8 +138,8 @@ function renderStudents(el) {
     <div class="mb-4">
       <h3 class="text-sm font-semibold text-slate-600 mb-2">Filter Tingkat (Grade)</h3>
       <div class="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 hide-scroll">
-        <button onclick="studentFilterGrade=null;studentFilterClass='';studentSearchQuery='';renderPage()" class="shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition ${!studentFilterGrade?'bg-emerald-600 text-white shadow-md':'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}">Semua</button>
-        ${gradeList.map(g => `<button onclick="filterByGrade('${g}')" class="shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition ${studentFilterGrade===g?'bg-emerald-600 text-white shadow-md':'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}">${g}</button>`).join('')}
+        <button onclick="studentFilterGrade=null;studentFilterClass='';studentSearchQuery='';studentShowAll=true;renderPage()" class="shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition ${(!studentFilterGrade && studentShowAll)?'bg-emerald-600 text-white shadow-md':'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}">Semua</button>
+        ${gradeList.map(g => `<button onclick="filterByGrade('${escapeHtml(g)}')" class="shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition ${studentFilterGrade===g?'bg-emerald-600 text-white shadow-md':'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}">${escapeHtml(g)}</button>`).join('')}
       </div>
     </div>
     
@@ -96,50 +148,16 @@ function renderStudents(el) {
       <h3 class="text-sm font-semibold text-slate-600 mb-2">Filter Kelas</h3>
       <div class="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 hide-scroll">
         <button onclick="studentFilterClass='';renderPage()" class="shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition ${!studentFilterClass?'bg-blue-600 text-white shadow-md':'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}">Semua Kelas</button>
-        ${displayKelas.map(k => `<button onclick="filterByClass('${k}')" class="shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition ${studentFilterClass===k?'bg-blue-600 text-white shadow-md':'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}">${k}</button>`).join('')}
+        ${displayKelas.map(k => `<button onclick="filterByClass('${escapeHtml(k)}')" class="shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition ${studentFilterClass===k?'bg-blue-600 text-white shadow-md':'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}">${escapeHtml(k)}</button>`).join('')}
       </div>
     </div>
     ` : ''}
     
     <div id="student-modal" class="hidden relative z-[100]"></div>
-    <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
-      <div class="overflow-x-auto w-full">
-        <table class="w-full text-sm min-w-[700px]">
-          <thead class="bg-slate-50 border-b border-slate-100">
-            <tr>
-              <th class="text-left px-4 py-3 font-semibold text-slate-600">Nama</th>
-              <th class="text-left px-4 py-3 font-semibold text-slate-600">Tingkat</th>
-              <th class="text-left px-4 py-3 font-semibold text-slate-600">Kelas</th>
-              <th class="text-left px-4 py-3 font-semibold text-slate-600">Target Iqro'</th>
-              <th class="text-left px-4 py-3 font-semibold text-slate-600">Target Hafalan</th>
-              ${!isVisitor?'<th class="text-center px-4 py-3 font-semibold text-slate-600">Aksi</th>':''}
-            </tr>
-          </thead>
-          <tbody id="student-table-body" class="divide-y divide-slate-50">
-            ${students.length ? students.map(s => `
-              <tr class="hover:bg-slate-50/50 transition">
-                <td class="px-4 py-3 font-bold text-slate-700 student-name-cell">${escapeHtml(s.name)}</td>
-                <td class="px-4 py-3 text-slate-500">${escapeHtml(s.grade || '-')}</td>
-                <td class="px-4 py-3"><span class="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md text-xs font-bold border border-slate-200">${escapeHtml(s.kelas || '-')}</span></td>
-                <td class="px-4 py-3 text-xs font-semibold text-emerald-600">Jilid ${s.iqro_jilid||'-'} Hal ${s.iqro_halaman||'-'}</td>
-                <td class="px-4 py-3 text-xs font-semibold text-purple-600">${s.target_hafalan_surat ? `${escapeHtml(s.target_hafalan_surat)} (Ayt ${parseInt(s.target_hafalan_ayat_dari)||'-'}-${parseInt(s.target_hafalan_ayat_sampai)||'-'})` : 'Juz ' + (parseInt(s.target_juz)||'-')}</td>
-                ${!isVisitor?`<td class="px-4 py-3 flex justify-center gap-2">
-                  <button onclick="editStudent('${s.__backendId}')" class="p-1.5 hover:bg-blue-50 rounded text-blue-600 transition"><i data-lucide="edit" class="w-4 h-4"></i></button>
-                  <button onclick="confirmDeleteStudent('${s.__backendId}')" class="p-1.5 hover:bg-red-50 rounded text-red-600 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
-                </td>`:''}
-              </tr>
-            `).join('') : '<tr><td colspan="6" class="px-4 py-12 text-center text-slate-400">Belum ada data siswa. Silakan tambah siswa baru.</td></tr>'}
-            <tr id="student-table-no-results" style="display: none;"><td colspan="6" class="px-4 py-12 text-center text-slate-400">Tidak ada nama siswa yang cocok.</td></tr>
-          </tbody>
-        </table>
-      </div>
+    <div id="student-content-area">
+      ${renderStudentTableContentHtml()}
     </div>
   </div>`;
-  
-  if (isVisitor && studentSearchQuery) {
-    // Jalankan filter ulang jika search query masih aktif saat render ulang halaman
-    handleStudentTableSearch(studentSearchQuery);
-  }
 }
 
 function showAddStudent() {
